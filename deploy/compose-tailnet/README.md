@@ -321,10 +321,13 @@ transport boundary is in [Security model](../../docs/security-model.md).
 
 ## Upgrade Caddy
 
-For a proxy-only change, run this block from `deploy/compose-tailnet` with the
-running project's `.env`. Keep the previous image and Caddyfile together for
-rollback. The build compiles Go modules and needs access to the module proxy.
-Recreation briefly interrupts both doors.
+Work in `deploy/compose-tailnet` with the existing `.env`. Save a copy of
+`Caddyfile` outside the repository, then update the checkout. Run this block
+while the old proxy is still running. It tags the running image because Docker
+can discard it when Compose replaces the container. Keep the printed image names
+with the saved Caddyfile.
+
+The build downloads Go modules. Recreating Caddy briefly interrupts both doors.
 
 Plain `up -d` can reuse the old image. Even `--build` alone can leave the
 existing container running on Compose 2.38.2. Force recreation to pick up both
@@ -333,6 +336,12 @@ the rebuilt binary and any replacement of the bind-mounted Caddyfile.
 ```bash
 (
 set -e
+cid=$(docker compose --env-file .env ps -q caddy)
+old=$(docker inspect -f '{{.Image}}' "$cid")
+name=$(docker inspect -f '{{.Config.Image}}' "$cid")
+docker image tag "$old" "localhost/ob1-caddy:rollback-$cid"
+printf 'Rollback image %s, original name %s\n' "localhost/ob1-caddy:rollback-$cid" "$name"
+
 docker compose --env-file .env up -d --no-deps --build --force-recreate --wait caddy
 docker compose --env-file .env exec -T caddy caddy version
 docker compose --env-file .env exec -T caddy caddy build-info | grep -E '^go[[:space:]]|golang.org/x/net[[:space:]]'
@@ -345,6 +354,11 @@ Check for Caddy 2.11.9, Go 1.27.5, `golang.org/x/net` v0.64.0 and matching file
 hashes. Then [verify both doors](#verify-the-oauth-door--allowlist) and make an
 authenticated call through the Funnel. A proxy-only upgrade requires no database
 migration.
+
+To roll back, restore the saved Caddyfile and run
+`docker image tag <rollback-image> <original-name>` with the two printed names.
+Repeat only the `docker compose up` line with `--no-build --pull never` in place
+of `--build`. Verify the previous version, file hash and both doors again.
 
 ## Upgrading an existing deployment
 
