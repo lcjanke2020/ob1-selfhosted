@@ -1,34 +1,23 @@
-# Derived from caddy:2-alpine. The only change is stripping the POSIX file
-# capability from /usr/bin/caddy.
-#
-# Why this exists:
-#   The upstream caddy:2-alpine binary ships with `cap_net_bind_service=ep`
-#   set as a file capability. The `e` (effective) bit means the kernel
-#   requires that capability in the container's bounding set at execve()
-#   time — even if the binary never actually binds a privileged port.
-#   With `cap_drop: [ALL]` in docker-compose.yml the bounding set is empty,
-#   so exec fails with `exec /usr/bin/caddy: operation not permitted`
-#   before main() runs.
-#
-#   Our deployment binds the high port 9787 only (Pattern Y
-#   single-listener), so the cap is genuinely unused. Stripping it at
-#   image-build lets us run with a true zero-capability container
-#   instead of carrying NET_BIND_SERVICE solely to satisfy the kernel
-#   exec check.
-#
-# Pinned to a specific patch version (matches the ollama pinning pattern in
-# docker-compose.yml). `2-alpine` is a floating tag within 2.x and would
-# auto-bump on every `--pull` build; for a perimeter container we want
-# deliberate, reviewed upgrades. Bump when re-validating the perimeter and
-# re-run the build (the post-strip getcap check will fail loudly if caddy
-# ever moves the binary or changes its fcap state).
-FROM caddy:2.11.3-alpine
+# Build the standard Caddy command with patched net/http and x/net/idna
+# (GO-2026-7051). Keep the upstream release build tags and module set.
+# Use a separate main module so Caddy embeds its dependency version.
+FROM golang:1.27.5-alpine AS builder
+ENV CGO_ENABLED=0 GOTOOLCHAIN=local
+WORKDIR /build
+RUN go mod init perimeter \
+ && go mod edit -require=github.com/caddyserver/caddy/v2@v2.11.9 \
+                -require=golang.org/x/net@v0.64.0 \
+ && go mod download github.com/caddyserver/caddy/v2 \
+ && cp "$(go env GOMODCACHE)/github.com/caddyserver/caddy/v2@v2.11.9/cmd/caddy/main.go" . \
+ && go build -mod=mod -tags=nobadger,nomysql,nopgx -trimpath -ldflags="-s -w" \
+        -o /out/caddy .
 
-# libcap-utils provides setcap/getcap. apk is in the upstream image.
-# Remove the cap, drop the tooling, and verify (the verify step is the
-# canary — if the binary path changed or fcaps are gone, the build still
-# succeeds; this RUN exits non-zero on unexpected state).
-RUN apk add --no-cache libcap \
- && setcap -r /usr/bin/caddy \
- && [ -z "$(getcap /usr/bin/caddy)" ] \
- && apk del libcap
+# Retain the official runtime and launcher. The stock binary carries
+# cap_net_bind_service=ep, which prevents exec with cap_drop: ALL. Our
+# replacement needs no file capabilities for the high port (9787).
+FROM caddy:2.11.9-alpine
+COPY --from=builder /out/caddy /usr/bin/caddy
+RUN caps="$(getcap /usr/bin/caddy)" && test -z "$caps" \
+ && caddy version | grep -F 'v2.11.9 ' \
+ && caddy build-info | grep -Fx "$(printf 'go\tgo1.27.5')" \
+ && caddy build-info | grep -F "$(printf 'dep\tgolang.org/x/net\tv0.64.0\t')"

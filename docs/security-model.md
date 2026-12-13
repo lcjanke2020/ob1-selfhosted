@@ -83,8 +83,7 @@ dumps can still read it.
   `trusted_proxies static private_ranges` + `trusted_proxies_strict` so
   forwarding headers are honored only from the loopback proxy peer. This is the
   _only_ network-layer control between the public internet and the MCP server —
-  non-Anthropic funnel traffic is `403`'d before the backend is touched. It must
-  never be silently dropped; a CI guard
+  ordinary off-list Funnel requests to `/mcp` get an empty `403`. The CI guard
   (`.github/workflows/allowlist-guard.yml`) fails the build if the CIDR
   disappears from the Caddyfile. A tailnet client can't escalate into the funnel
   branch either: the discriminating `Tailscale-Funnel-Request` header is
@@ -190,8 +189,10 @@ dumps can still read it.
   identical cap via the same shared schema module. Both REST and the MCP
   transport apply a shared 1 MiB request-body limit after authentication, so
   tailnet-direct, in-qube, and loopback callers remain bounded without a Caddy
-  edge. Public Funnel traffic additionally meets Caddy's cap before it reaches
-  application authentication.
+  edge. Caddy also caps Funnel bodies at 1,000,000 bytes. A declared length
+  above that limit returns `413` before proxying, even on paths that normally
+  return `403` or `404`. This response precedes the CORS handlers and belongs in
+  the Funnel access log.
 - Session provenance (`source`, `source_node`) is stamped server-side from the
   credential context; caller-supplied values are ignored. Thought transport
   provenance (`metadata.source`, `door`, `sub`, `token_label`) and classifier
@@ -436,17 +437,17 @@ security review.
 - `token-admin` and `subject-admin`: the same container hardening, profile-gated
   and one-shot. Only it receives the dedicated lifecycle password; the
   long-running MCP container never does.
-- `caddy`: a derived image strips the binary's file capability so a genuinely
-  empty capability set works; read-only rootfs; logs on a dedicated volume the
-  ingester mounts **read-only** (a compromised ingester can't tamper with the
-  on-disk audit evidence — its cursors live on a separate volume).
+- `caddy`: the image builds a binary without file capabilities and runs it with
+  all capabilities dropped on a read-only rootfs. Logs use a volume the ingester
+  mounts **read-only** (a compromised ingester can't tamper with the on-disk
+  audit evidence — its cursors live on a separate volume).
 - `ollama`/`postgres`: `no-new-privileges`; lighter hardening where init or GPU
   paths need it, with the reasoning inline in the compose file.
 
 ### Audit layer
 
 - Caddy redacts `Authorization`, `X-Brain-Key`, `Cookie`, `Set-Cookie`,
-  `Proxy-Authorization` at format level from **both the per-handle access logs
+  `Proxy-Authorization` at format level from **both the per-branch access logs
   and the process-level error log** — the latter matters because `reverse_proxy`
   warnings otherwise serialize the full request header map (incl. a Bearer) to
   `docker logs`; the ingester additionally keeps only UA + Host from headers and
@@ -493,9 +494,11 @@ security review.
 ### Supply chain / process
 
 - Base images pinned by version (`pgvector/pgvector:0.8.6-pg16`,
-  `denoland/deno:2.9.4`, `caddy:2.11.3-alpine` with `pull: true` so a stale
-  local cache can't feed an older base into the perimeter image; `ollama/ollama`
-  pinned, not `:latest`).
+  `denoland/deno:2.9.4`, `caddy:2.11.9-alpine`, and `golang:1.27.5-alpine`).
+  Compose pulls both pinned bases on Caddy builds. The standard Caddy command
+  uses `golang.org/x/net` v0.64.0 for the IDNA fix in
+  [GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051). Ollama remains pinned by
+  version and digest.
 - A CI guard (`server/scripts/check_allow_env.ts`) rejects unrestricted or
   dynamic checked-in Deno launchers and keeps Dockerfile/effective Compose-stack
   allowlists in lockstep with statically reachable env reads plus explicit

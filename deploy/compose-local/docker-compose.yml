@@ -296,18 +296,11 @@ services:
       OAUTH_SERVICE_ACCOUNT_SUBJECTS: ${OAUTH_SERVICE_ACCOUNT_SUBJECTS:-}
 
   caddy:
-    # Derived from caddy:2-alpine — strips the cap_net_bind_service=ep file
-    # capability from /usr/bin/caddy so we can run with a truly empty
-    # capability bounding set. See ../compose-tailnet/caddy/Dockerfile for the full rationale.
-    # Without this strip, `cap_drop: [ALL]` causes exec to fail with EPERM
-    # because the kernel requires the fcap to be in the bounding set at
-    # execve() time even though we bind only the high port 9787.
+    # The replacement binary has no file capabilities. See
+    # ../compose-tailnet/caddy/Dockerfile for the toolchain pins.
     build:
       context: ../compose-tailnet/caddy
-      # Always pull the pinned base layer from the registry on build, so a
-      # stale local docker cache can't silently feed an older caddy:2.11.3-alpine
-      # into the perimeter image. `docker compose pull caddy` is a no-op for
-      # build-only services, so this is the only safety net for cache freshness.
+      # Refresh both pinned base images on each build.
       pull: true
     restart: unless-stopped
     environment:
@@ -324,9 +317,8 @@ services:
     # 9787 loopback listener).
     profiles:
       - pattern-b
-    # Defense-in-depth: caddy listens on the high port 9787 and the
-    # binary's file capability was stripped at image build, so a true
-    # zero-capability container is safe. Rootfs read-only with tmpfs for
+    # Caddy listens on port 9787 and runs with all capabilities dropped.
+    # The rootfs is read-only with tmpfs for
     # the writable paths the caddy:2-alpine image uses:
     #   /config — caddy autosaves its parsed config here (small JSON)
     #   /data   — TLS storage (auto_https is off here, so minimal use)
