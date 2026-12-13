@@ -100,6 +100,11 @@ def main():
                 ("/ready?over", base + offlist, 1_000_001, 413, "funnel"),
                 ("/api/v1/thoughts?over", base + offlist, 1_000_001, 413, "funnel"),
                 ("/mcp?private", base, 1_000_001, 200, "tailnet"),
+                # The health path skips access logging. HTTP/1 header overflow
+                # is rejected by the HTTP server before Caddy's access logger.
+                ("/caddy-health?over", offlist, 1_000_001, 413, None),
+                ("/mcp?headers", offlist + ["Authorization: Bearer " + "a" * 24576],
+                 None, 431, None),
             ]
             for path, headers, length, status, _ in cases:
                 result = request(headers, path, check=False, length=length)
@@ -119,6 +124,10 @@ def main():
             upstream = [e["request"]["uri"] for e in events("upstream")]
             for path, _, length, status, expected in cases:
                 matches = [(door, e) for door, e in access if e["request"]["uri"] == path]
+                assert upstream.count(path) == (1 if status == 200 else 0), (path, upstream)
+                if expected is None:
+                    assert not matches, (path, matches)
+                    continue
                 assert len(matches) == 1, (path, matches)
                 door, event = matches[0]
                 assert (door, event["status"]) == (expected, status), (path, door, event["status"])
@@ -126,7 +135,6 @@ def main():
                     assert event["request"]["headers"]["Content-Length"] == [str(length)], path
                 if status == 403:
                     assert event["size"] == 0, "public denial must be empty"
-                assert upstream.count(path) == (1 if status == 200 else 0), (path, upstream)
             print("Caddy passed credential confinement, private routes, denial, body limits and access logs")
         except Exception:
             # Fixture-only diagnostics: no real tokens, env files, or services.

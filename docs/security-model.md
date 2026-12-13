@@ -191,8 +191,14 @@ dumps can still read it.
   tailnet-direct, in-qube, and loopback callers remain bounded without a Caddy
   edge. Caddy also caps Funnel bodies at 1,000,000 bytes. A declared length
   above that limit returns `413` before proxying, even on paths that normally
-  return `403` or `404`. This response precedes the CORS handlers and belongs in
-  the Funnel access log.
+  return `403` or `404`. These responses precede CORS and go to the Funnel
+  access log, except for `/caddy-health`, which skips access logging.
+- [Caddy 2.11.6](https://github.com/caddyserver/caddy/releases/tag/v2.11.6)
+  lowered the default request header limit to 16 KiB. Allow room for cookies,
+  bearer tokens and proxy headers. The HTTP/1 reader has some extra buffer
+  space, so the exact cutoff can vary. In the isolated test, a 24 KiB bearer
+  value produced a `431` before either access logger ran. Check client responses
+  when diagnosing header size problems.
 - Session provenance (`source`, `source_node`) is stamped server-side from the
   credential context; caller-supplied values are ignored. Thought transport
   provenance (`metadata.source`, `door`, `sub`, `token_label`) and classifier
