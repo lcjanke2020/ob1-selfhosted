@@ -100,6 +100,8 @@ def main():
                 ("/ready?over", base + offlist, 1_000_001, 413, "funnel"),
                 ("/api/v1/thoughts?over", base + offlist, 1_000_001, 413, "funnel"),
                 ("/mcp?private", base, 1_000_001, 200, "tailnet"),
+                ("/mcp?odd", ["Tailscale-Funnel-Request: unexpected",
+                              "X-Forwarded-For: 203.0.113.1"], 1_000_001, 413, "funnel"),
                 # The health path skips access logging. HTTP/1 header overflow
                 # is rejected by the HTTP server before Caddy's access logger.
                 ("/caddy-health?over", offlist, 1_000_001, 413, None),
