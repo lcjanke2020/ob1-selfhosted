@@ -1,6 +1,8 @@
 # Build the standard Caddy command with patched net/http and x/net/idna
 # (GO-2026-7051). Keep the upstream release build tags and module set.
-# Use a separate main module so Caddy embeds its dependency version.
+# The x/net pin also advances x/crypto, x/sync, x/sys, x/term and x/text
+# through Go module selection. Use a separate main module so Caddy embeds
+# its dependency version.
 FROM golang:1.27.5-alpine AS builder
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local
 WORKDIR /build
@@ -12,9 +14,9 @@ RUN go mod init perimeter \
  && go build -mod=mod -tags=nobadger,nomysql,nopgx -trimpath -ldflags="-s -w" \
         -o /out/caddy .
 
-# Retain the official runtime and launcher. The stock binary carries
-# cap_net_bind_service=ep, which prevents exec with cap_drop: ALL. Our
-# replacement needs no file capabilities for the high port (9787).
+# Retain the official runtime and launcher. Stock 2.11.9-alpine carries
+# cap_net_bind_service=p and runs with cap_drop: ALL. We rebuild for the
+# patched Go and x/net versions above. Port 9787 needs no file capabilities.
 FROM caddy:2.11.9-alpine
 COPY --from=builder /out/caddy /usr/bin/caddy
 RUN caps="$(getcap /usr/bin/caddy)" && test -z "$caps" \
