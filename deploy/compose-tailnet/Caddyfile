@@ -33,7 +33,8 @@
 # redact credentials on disk. The server still verifies every accepted token.
 #
 # Select the public access log before enforcing the cap. log_ingester.ts
-# infers the source from the filename, including for early rejections.
+# infers the source from the filename. Requests rejected before routing
+# default to the Funnel log because branch selection has not run.
 #
 # Wiring on the host (Pattern B, Pattern Y):
 #   sudo tailscale serve  --https=443 off                            # vacate :443
@@ -217,6 +218,9 @@
 		level INFO
 	}
 	log access_tailnet {
+		# Make this logger opt-in via the tailnet handle. Pre-route failures
+		# (e.g. invalid Host) count as Funnel even for a tailnet caller.
+		no_hostname
 		output file /var/log/caddy/tailnet-access.log {
 			roll_size 10mb
 			roll_keep 5

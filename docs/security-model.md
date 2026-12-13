@@ -446,6 +446,11 @@ security review.
 
 ### Audit layer
 
+- Caddy uses the Funnel log as the fallback for requests rejected before
+  routing, such as a dots-only Host (`400`). This keeps public rejections
+  visible to the Funnel monitor. Malformed tailnet requests rejected at this
+  stage can also count toward Funnel totals. Once routing runs, the tailnet
+  handler explicitly selects the tailnet log.
 - Caddy redacts `Authorization`, `X-Brain-Key`, `Cookie`, `Set-Cookie`,
   `Proxy-Authorization` at format level from **both the per-branch access logs
   and the process-level error log** — the latter matters because `reverse_proxy`

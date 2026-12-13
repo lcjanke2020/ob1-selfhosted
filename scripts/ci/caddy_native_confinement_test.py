@@ -91,6 +91,9 @@ def main():
             cases = [
                 # URI, headers, declared size, status, expected access log
                 ("/mcp?bare", offlist, None, 403, "funnel"),
+                # Invalid hosts fail before the door matchers can run.
+                ("/mcp?host", offlist + ["Host: .."], None, 400, "funnel"),
+                ("/mcp?private-host", ["Host: .."], None, 400, "funnel"),
                 ("/mcp?limit", allowed, 1_000_000, 200, "funnel"),
                 ("/mcp?over", allowed, 1_000_001, 413, "funnel"),
                 ("/mcp?offlist", base + offlist, 1_000_001, 413, "funnel"),
