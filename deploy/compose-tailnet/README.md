@@ -186,18 +186,18 @@ sudo tailscale funnel --bg --https=443 http://127.0.0.1:9787
 Funnel must also be enabled per-device in your Tailscale admin console (Access
 Controls → the `funnel` node attribute). Verify with `tailscale funnel status`.
 
-> **Funnel access is locked to Anthropic egress.** Caddy's `@anthropic_funnel`
-> matcher enforces an allowlist of `160.79.104.0/21` — Anthropic's published
-> egress range — so every funnel-originated request from anywhere else gets a
-> `403` at the edge before reaching the MCP server. The check uses Caddy's
-> `client_ip` matcher against the `X-Forwarded-For`-resolved origin (XFF is
-> trusted only from the loopback proxy peer; a tailnet client can't spoof its
-> way into the funnel branch because the funnel header itself is injected by
-> `tailscaled`, not the client). If Anthropic announces additional ranges,
-> extend the `client_ip` matcher in the `Caddyfile` (space-separated CIDRs) and
-> `docker compose --env-file .env restart caddy`.
+> **Funnel access is locked to an Anthropic egress range.** The active allowlist
+> is `160.79.104.0/21`. Ordinary off-list requests to `/mcp` get an empty `403`
+> before reaching the MCP server. Caddy checks `client_ip` against the origin
+> resolved from `X-Forwarded-For` via the trusted proxy. Review changes to
+> [Anthropic's outbound addresses](https://platform.claude.com/docs/en/api/ip-addresses)
+> in both complementary matchers and the CI guard together. After changing the
+> Caddyfile, [recreate the proxy](#upgrade-caddy) to reload the file.
 
 ### Verify the OAuth door + allowlist
+
+Use a tailnet client or an admitted Funnel source for the following probes. From
+an off-list public connection, check for an empty `403` on `/mcp`.
 
 ```bash
 # OAuth discovery metadata (public by design, RFC 9728):
@@ -319,7 +319,38 @@ The Caddy field discipline and report contents are detailed in
 [Funnel MCP perimeter](../../docs/funnel-mcp-perimeter.md); the role and
 transport boundary is in [Security model](../../docs/security-model.md).
 
+## Upgrade Caddy
+
+For a proxy-only change, run this block from `deploy/compose-tailnet` with the
+running project's `.env`. Keep the previous image and Caddyfile together for
+rollback. The build compiles Go modules and needs access to the module proxy.
+Recreation briefly interrupts both doors.
+
+Plain `up -d` can reuse the old image. Even `--build` alone can leave the
+existing container running on Compose 2.38.2. Force recreation to pick up both
+the rebuilt binary and any replacement of the bind-mounted Caddyfile.
+
+```bash
+(
+set -e
+docker compose --env-file .env up -d --no-deps --build --force-recreate --wait caddy
+docker compose --env-file .env exec -T caddy caddy version
+docker compose --env-file .env exec -T caddy caddy build-info | grep -E '^go[[:space:]]|golang.org/x/net[[:space:]]'
+sha256sum Caddyfile
+docker compose --env-file .env exec -T caddy sha256sum /etc/caddy/Caddyfile
+)
+```
+
+Check for Caddy 2.11.9, Go 1.27.5, `golang.org/x/net` v0.64.0 and matching file
+hashes. Then [verify both doors](#verify-the-oauth-door--allowlist) and make an
+authenticated call through the Funnel. A proxy-only upgrade requires no database
+migration.
+
 ## Upgrading an existing deployment
+
+If this release also changes the proxy, [upgrade Caddy](#upgrade-caddy) during
+the maintenance window. The application and database steps below do not rebuild
+it.
 
 Postgres only runs `db/` init scripts on a **fresh data directory** — schema
 changes after first deploy need manual application.

@@ -26,6 +26,29 @@ cp .env.example .env && $EDITOR .env     # MCP_UPSTREAM (ConnectTCP forwarder), 
 docker compose up -d
 ```
 
+### Upgrade Caddy on an existing ingress
+
+Run in `deploy/qubes/ingress-qube` with the existing `.env`. Save the previous
+image and Caddyfile for rollback. Allow space and network access for the Go
+module downloads and compilation. Recreating only Caddy briefly interrupts both
+doors and leaves the log sink and ingester running.
+
+```sh
+(
+set -e
+docker compose --env-file .env up -d --no-deps --build --force-recreate --wait caddy
+docker compose --env-file .env exec -T caddy caddy version
+docker compose --env-file .env exec -T caddy caddy build-info | grep -E '^go[[:space:]]|golang.org/x/net[[:space:]]'
+sha256sum ../../compose-tailnet/Caddyfile
+docker compose --env-file .env exec -T caddy sha256sum /etc/caddy/Caddyfile
+)
+```
+
+Check for Caddy 2.11.9, Go 1.27.5, `golang.org/x/net` v0.64.0 and identical
+hashes. [Verify the ingress](#verify) and make an authenticated Funnel call. A
+plain restart can retain the previous image or bind mount. No sink migration is
+needed for a proxy-only upgrade.
+
 ### Existing sink upgrade: coordinate the schema and installed rollup
 
 Postgres skips every `initdb.d` mount on an existing `log_sink_data` volume. The
@@ -494,10 +517,9 @@ this qube to the db qube, which is exactly the network path this design removes.
   (`docker run --rm -v ~/ob1-log-sink/run:/x alpine rm -f /x/.s.PGSQL.5432*`) or
   just let the next start reuse the directory.
 
-- **`docker compose up -d --build` rebuilds Caddy too**, because its `build`
-  block sets `pull: true` — a fresh base layer produces a new image, which
-  forces a recreate and briefly drops the public door. When you only mean to
-  touch the log path, name the services:
+- **`docker compose up -d --build` rebuilds Caddy too** and may interrupt both
+  doors. To [upgrade the proxy](#upgrade-caddy-on-an-existing-ingress),
+  explicitly force its recreation. For a log-only change, run
   `docker compose up -d --build log-sink log-ingester`.
 
 - **A unix connect needs three Deno permissions, not two.** Deno describes it as
