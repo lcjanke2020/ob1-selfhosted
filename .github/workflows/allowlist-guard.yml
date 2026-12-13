@@ -42,6 +42,7 @@ jobs:
   allowlist-guard:
     name: Anthropic IP allowlist present
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout PR head safely
         if: github.event_name == 'pull_request'
@@ -94,5 +95,8 @@ jobs:
           fi
           echo "OK: active Anthropic IP allowlist matchers present in $CADDYFILE"
 
-      - name: Verify native tokens are confined to the tailnet branch
-        run: python3 scripts/ci/caddy_native_confinement_test.py
+      - name: Validate and exercise the final perimeter image without capabilities
+        run: |
+          set -euo pipefail
+          image=$(docker build --pull -q - < deploy/compose-tailnet/caddy/Dockerfile)
+          python3 scripts/ci/caddy_native_confinement_test.py "$image"

@@ -1090,7 +1090,7 @@ function defaultsContainDeno(defaults: DockerImageDefaults): boolean {
 const KNOWN_NON_DENO_BASE_IMAGES = new Set([
   // This checked-in derivative deliberately inherits Caddy's pinned launcher;
   // it contains no Deno runtime and has no Compose command override.
-  "caddy:2.11.3-alpine",
+  "caddy:2.11.9-alpine",
   "scratch",
 ]);
 

@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
-# Validate the perimeter Caddyfile against the pinned Caddy image — the local
-# companion to the CI gate in .github/workflows/caddy-validate.yml: same
-# validation, same image-pinning guard (keep the extractor below in lockstep
-# with the workflow's), plus stronger local sandboxing the CI runner doesn't
-# need (staged single-file mount, --network none).
-#
+# Fast compatibility check against the pinned official Caddy release.
+# This runs in caddy-validate.yml. The allowlist workflow separately builds
+# and tests the final image. This checker never builds the Dockerfile.
 # The checkout's FILES are treated as untrusted input:
 #   - the image is restricted to an official, patch-pinned `caddy:` tag taken
 #     from the perimeter Dockerfile's FROM line — a Dockerfile pointing at any
@@ -43,10 +40,14 @@ for f in "$DOCKERFILE" "$CADDYFILE"; do
   fi
 done
 
-# Same guarded extractor as caddy-validate.yml: official `caddy:` repo only,
+# Restrict the image to the official `caddy:` repository,
 # full major.minor.patch pin (optional -alpine/-slim/… variant suffix),
 # floating tags like caddy:2 / caddy:2-alpine rejected.
-CADDY_IMAGE=$(awk '$1 == "FROM" && $2 ~ /^caddy:[0-9]+[.][0-9]+[.][0-9]+[A-Za-z0-9._-]*$/ { print $2; exit }' "$DOCKERFILE")
+# Only the last stage supplies the runtime. Fail closed if its FROM changes.
+CADDY_IMAGE=$(awk '
+  toupper($1) == "FROM" { image = $2 }
+  END { if (image ~ /^caddy:[0-9]+[.][0-9]+[.][0-9]+[A-Za-z0-9._-]*$/) print image }
+' "$DOCKERFILE")
 if [ -z "$CADDY_IMAGE" ]; then
   echo "error: could not derive a pinned 'FROM caddy:<major.minor.patch>' image from $DOCKERFILE (floating tags and non-official registries are rejected)" >&2
   exit 1

@@ -32,11 +32,9 @@
 # are removed; the private proxy sets the trusted marker. Access-log filters
 # redact credentials on disk. The server still verifies every accepted token.
 #
-# Per-branch access logs are routed via Caddy's `log_name` directive
-# inside each handle — funnel-originated requests land in
-# funnel-access.log (both anthropic and non_anthropic, preserving
-# the scan-baseline) and tailnet requests land in
-# tailnet-access.log. log_ingester.ts tails both files unchanged.
+# Select the public access log before enforcing the cap. log_ingester.ts
+# infers the source from the filename. Requests rejected before routing
+# default to the Funnel log because branch selection has not run.
 #
 # Wiring on the host (Pattern B, Pattern Y):
 #   sudo tailscale serve  --https=443 off                            # vacate :443
@@ -96,7 +94,7 @@
 	# sensitive headers (Authorization, Cookie, Set-Cookie, Proxy-Authorization)
 	# but NOT a custom one like `X-Brain-Key` — so a presented x-brain-key lands
 	# in `docker logs` in cleartext (verified: a `reverse_proxy` dial failure logs
-	# `request.headers` with X-Brain-Key intact under plain json). The per-handle
+	# `request.headers` with X-Brain-Key intact under plain json). The per-branch
 	# access `format filter` loggers below don't cover this default process
 	# logger, so delete the same field set here: X-Brain-Key is the load-bearing
 	# one; the rest are explicit belt-and-suspenders.
@@ -156,6 +154,11 @@
 	request_header -X-OpenBrain-Tailnet
 	request_header @funnel -X-Brain-Key
 
+	# Caddy checks declared lengths before the handles below. Select the
+	# Funnel log here so early 413s stay out of the tailnet log. These
+	# responses also precede the IP, private path and CORS handlers.
+	log_name @funnel access_funnel
+
 	# ----- Body cap (funnel only) --------------------------------------
 	# 1. Bogus-Bearer floods — RS256 verify is CPU-expensive; small body
 	#    cap means each request is cheap to discard at parse time.
@@ -170,10 +173,8 @@
 	}
 
 	# ----- Named loggers ------------------------------------------------
-	# Two log files preserved so log_ingester.ts contract is unchanged
-	# (it tails both paths and tags rows by socket). `log_name <name>`
-	# inside each handle selects which logger catches that request;
-	# verified against caddy:2.11.3-alpine when the single-listener design landed.
+	# The tailnet handle selects access_tailnet. All Funnel requests
+	# share the site-level log_name above.
 	#
 	# `format filter` is the on-disk credential-redaction guarantee for
 	# REQUEST headers in the access log. Caddy's default `format json`
@@ -217,6 +218,9 @@
 		level INFO
 	}
 	log access_tailnet {
+		# Make this logger opt-in via the tailnet handle. Pre-route failures
+		# (e.g. invalid Host) count as Funnel even for a tailnet caller.
+		no_hostname
 		output file /var/log/caddy/tailnet-access.log {
 			roll_size 10mb
 			roll_keep 5
@@ -258,7 +262,6 @@
 		path /ready
 	}
 	handle @funnel_ready {
-		log_name access_funnel
 		respond 404
 	}
 
@@ -276,7 +279,6 @@
 		path /api/v1*
 	}
 	handle @funnel_api {
-		log_name access_funnel
 		respond 404
 	}
 
@@ -290,7 +292,7 @@
 	# though OAuth still gates writes. A CI check asserts this CIDR stays
 	# present so it can't be silently removed.
 	#
-	# 160.79.104.0/21 is Anthropic's currently-published egress range.
+	# 160.79.104.0/21 is the Anthropic egress range allowed here.
 	# Re-confirm against Anthropic's docs at every deploy. If they
 	# announce additional ranges, extend the @anthropic_funnel matcher
 	# inline (e.g. `client_ip 160.79.104.0/21 192.0.2.0/24`).
@@ -304,8 +306,6 @@
 	# `client_ip` → 200. Pinned by the single-listener test matrix
 	# (entries B and C).
 	handle @anthropic_funnel {
-		log_name access_funnel
-
 		# CORS narrowed to Anthropic Claude origins. Server-to-server
 		# callers (Anthropic backend → Funnel) ignore CORS, so cost is
 		# zero for those. Browser-based callers from any other origin
@@ -338,7 +338,6 @@
 	# a scanner. The 403's still get logged via the access_funnel logger
 	# so the daily summary surfaces the scan volume baseline.
 	handle @non_anthropic_funnel {
-		log_name access_funnel
 		respond 403
 	}
 

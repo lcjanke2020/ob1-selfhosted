@@ -24,6 +24,7 @@ on:
     branches: [main]
     paths:
       - "server/**"
+      - "deploy/compose-tailnet/caddy/Dockerfile"
       - "deploy/**/docker-compose*.yml"
       - "deploy/**/docker-compose*.yaml"
       - "deploy/**/compose*.yml"
@@ -33,6 +34,7 @@ on:
     branches: [main]
     paths:
       - "server/**"
+      - "deploy/compose-tailnet/caddy/Dockerfile"
       - "deploy/**/docker-compose*.yml"
       - "deploy/**/docker-compose*.yaml"
       - "deploy/**/compose*.yml"

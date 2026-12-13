@@ -124,7 +124,7 @@ One line per layer; each links to its section of
 - [**Container**](security-model.md#container-layer) — the MCP server and
   log-ingester run non-root with `cap_drop: ALL` and a read-only rootfs; Caddy
   keeps the image's root user but runs with a genuinely empty capability set (a
-  derived image strips the binary's file capability) on a read-only rootfs;
+  rebuild supplies a binary without file capabilities) on a read-only rootfs;
   reasoning inline where hardening is lighter.
 - [**Audit**](security-model.md#audit-layer) — credential-redacted logs,
   reason-coded auth failures, atomic content-free classifier-degradation

@@ -366,7 +366,7 @@ Deno.test("Compose build defaults come only from the final Docker stage", async 
       `FROM denoland/deno:2.9.4 AS builder
 ENTRYPOINT ["deno", "run", "--allow-env=EARLIER_STAGE"]
 CMD ["earlier.ts"]
-FROM caddy:2.11.3-alpine
+FROM caddy:2.11.9-alpine
 `,
     );
     assertEquals(
