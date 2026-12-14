@@ -209,26 +209,28 @@ authenticates to Open Brain.
 
 ## Credential store and refresh-token check
 
-Antigravity CLI stores MCP OAuth tokens in
-`~/.gemini/antigravity-cli/mcp_oauth_tokens.json` (Antigravity's App and IDE
-documentation references `~/.gemini/antigravity/mcp_oauth_tokens.json`, whereas
-the CLI uses `antigravity-cli/`).
-
-From an ordinary shell **outside** `agy`'s terminal sandbox (the sandbox
-intentionally hides `~/.gemini/` config and credential files), verify owner-only
-`0600` permissions **without printing file contents**:
+Google's MCP documentation — including its CLI page — names
+`~/.gemini/antigravity/mcp_oauth_tokens.json`, whereas `agy 1.5.30` was observed
+writing `~/.gemini/antigravity-cli/mcp_oauth_tokens.json`. From an ordinary
+shell **outside** `agy`'s terminal sandbox (the sandbox intentionally hides
+`~/.gemini/` config and credential files), locate the active token file and
+verify owner-only `0600` permissions **without printing file contents**:
 
 ```bash
+ls -l ~/.gemini/antigravity*/mcp_oauth_tokens.json
 stat -c '%a %U:%G %n' \
   ~/.gemini/config/mcp_config.json \
   ~/.gemini/antigravity-cli/mcp_oauth_tokens.json
 ```
 
-Expect `600` on both files. To inspect token structure without printing any
-secret values, run a keys-only check:
+Adjust the second path if `ls` found
+`~/.gemini/antigravity/mcp_oauth_tokens.json` on your build. Expect `600` on
+both files. To inspect token structure without printing any secret values — even
+if a future release changes `.token` to a string or omits it — run a guarded
+keys-only check:
 
 ```bash
-jq 'with_entries(.value |= (.token | keys))' \
+jq 'with_entries(.value |= (if type == "object" then (.token | if type == "object" then keys else type end) else type end))' \
   ~/.gemini/antigravity-cli/mcp_oauth_tokens.json
 ```
 
