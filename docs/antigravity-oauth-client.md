@@ -309,7 +309,8 @@ check and Caddy log path discrimination are in
   ([oauth-subjects.md](oauth-subjects.md)).
 - **`openbrain` asks to authenticate again after ~24 hours** — expected on
   `agy 1.5.30` because no `refresh_token` is issued when `scopes_supported` is
-  omitted (see [Credential store and refresh-token
+  omitted (see
+  [Credential store and refresh-token
   check](#credential-store-and-refresh-token-check)). Re-run `/mcp` →
   `openbrain` → **Authenticate**.
 - **`mcp_config.json` or `mcp_oauth_tokens.json` looks missing from commands run
