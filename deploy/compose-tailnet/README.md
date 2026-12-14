@@ -233,9 +233,9 @@ is a client_secret paste mismatch — see the failure-mode catalog in
 > [`docs/kimi-code-oauth-client.md`](../../docs/kimi-code-oauth-client.md).
 >
 > **Connecting a local Google Antigravity CLI (`agy`)?** Same pre-registered
-> public-PKCE Native client shape (no client secret, no DCR window), using
-> Antigravity's fixed `https://antigravity.google/oauth-callback` paste-code
-> redirect URI. See
+> public-PKCE Native client shape as Codex (no client secret, no DCR window),
+> using Antigravity's fixed `https://antigravity.google/oauth-callback`
+> paste-code redirect URI. See
 > [`docs/antigravity-oauth-client.md`](../../docs/antigravity-oauth-client.md).
 
 ### Connect an unattended agent

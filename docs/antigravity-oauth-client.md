@@ -34,8 +34,9 @@ Verified end-to-end on **2026-12-14** with **Antigravity CLI (`agy`) 1.5.30** on
 a tailnet-connected Linux host against a three-qube OAuth-only deployment:
 pre-registered Auth0 Native application, PKCE (`S256`) with a single RFC 8707
 `resource` parameter, 15 MCP tools loaded live in-session without restarting the
-CLI, read-only `session_list` and `thought_stats` calls passing, and owner-only
-`0600` permissions on both `~/.gemini/config/mcp_config.json` and
+CLI, read-only `session_list` and `thought_stats` calls passing, symlinked
+`~/.gemini/config/skills/session-tracker` skill discovery confirmed, and
+owner-only `0600` permissions on both `~/.gemini/config/mcp_config.json` and
 `~/.gemini/antigravity-cli/mcp_oauth_tokens.json`.
 
 > **Refresh-token caveat (`agy 1.5.30`).** Against this deployment, `agy 1.5.30`
@@ -63,13 +64,21 @@ CLI, read-only `session_list` and `thought_stats` calls passing, and owner-only
 
 ## Boundaries
 
-- This covers a **locally running Antigravity process** (CLI, App, or IDE) that
-  can already reach the deployment's `.ts.net` MCP URL. On a tailnet-connected
-  host, MagicDNS resolves that hostname to the server's private tailnet address,
-  so requests land on Caddy's `@tailnet` branch even though the same hostname is
-  also published through Funnel. OAuth still terminates at the provider, and the
-  server still validates issuer, audience, signature, expiry, and active subject
-  admission — the tailnet path is not an auth bypass.
+- This covers a **locally running Antigravity CLI (`agy`)** process that can
+  already reach the deployment's `.ts.net` MCP URL. Antigravity App and IDE
+  share the same Auth0 setup and redirect URI, but the `mcp_config.json`,
+  `/mcp`, and token-store steps below are CLI-specific and only `agy 1.5.30` was
+  exercised. On a tailnet-connected host, MagicDNS resolves that hostname to the
+  server's private tailnet address, so requests land on Caddy's `@tailnet`
+  branch even though the same hostname is also published through Funnel. OAuth
+  still terminates at the provider, and the server still validates issuer,
+  audience, signature, expiry, and active subject admission — the tailnet path
+  is not an auth bypass.
+- Unlike the local loopback callbacks in the Codex and Kimi Code guides,
+  `https://antigravity.google/oauth-callback` delivers the authorization code
+  and `state` to a Google-hosted page so you can paste the code back into the
+  CLI. PKCE (`S256`) prevents that authorization code from being redeemed
+  without the verifier held by the CLI process that started the flow.
 - This does **not** authorize Antigravity **Remote Agents**
   (`antigravity.google.com`, which connects from Google's cloud egress and uses
   a separate redirect URI, `https://antigravity.google.com/oauth/callback`). The
@@ -113,6 +122,11 @@ CLI, read-only `session_list` and `thought_stats` calls passing, and owner-only
    (forward prep for a future Antigravity release that requests
    `offline_access`; `agy 1.5.30` currently receives an access token only).
 
+5. If this is the first time your Auth0 user subject authenticates to Open
+   Brain, ensure that `sub` has an active admission row via `subject-admin`
+   ([oauth-subjects.md](oauth-subjects.md)); otherwise the server answers `401`
+   even after a successful Auth0 sign-in.
+
 ## Auth0 application setup (pre-registered Native client)
 
 Create a dedicated Auth0 **Application** with:
@@ -150,10 +164,12 @@ and leave `clientSecret` unset.
 > keeps audit logs and revocation boundaries separate.
 
 This route requires **no DCR** and **no Domain-Level connection** promotion.
-Antigravity also supports RFC 7591 Dynamic Client Registration (registering as
-`Google Antigravity` with `https://antigravity.google/oauth-callback`) when
-`oauth.clientId` is omitted, but pre-registering a Native client avoids opening
-a DCR window altogether.
+When `oauth.clientId` is omitted, Antigravity's documented client-resolution
+order tries Client ID Metadata Documents (CIMD, if the authorization server
+advertises `client_id_metadata_document_supported`) before falling back to RFC
+7591 Dynamic Client Registration (registering as `Google Antigravity` with
+`https://antigravity.google/oauth-callback`). Pre-registering a Native client
+avoids opening a DCR window altogether.
 
 ## Configure and authenticate
 
@@ -202,10 +218,6 @@ Start (or return to) an `agy` session and open the interactive MCP manager:
    copy it and paste it into the CLI prompt.
 4. Once accepted, `openbrain` transitions to connected (`✓` / `[Authed]`) and
    its tools load immediately in the running session (no CLI restart required).
-
-Ensure your Auth0 user subject has an active admission row via `subject-admin`
-([oauth-subjects.md](oauth-subjects.md)) if this is the first time that user
-authenticates to Open Brain.
 
 ## Credential store and refresh-token check
 
@@ -268,10 +280,11 @@ ln -s /path/to/ob1-selfhosted/skills/session-tracker \
 ```
 
 Adjust the source path to match your `ob1-selfhosted` checkout. Antigravity CLI
-discovers global skills from `~/.gemini/config/skills/` at session start;
-restart or resume (`agy -c`) if you added the symlink during an active session.
-See [`skills/session-tracker/SKILL.md`](../skills/session-tracker/SKILL.md) for
-the usage contract.
+discovers global skills (including symlinks, verified on `agy 1.5.30`) from
+`~/.gemini/config/skills/` at session start; run `/skills reload` (or restart
+and resume with `agy -c`) if you added the symlink during an active session. See
+[`skills/session-tracker/SKILL.md`](../skills/session-tracker/SKILL.md) for the
+usage contract.
 
 By default, unconfigured MCP tools prompt for approval before running. In
 `~/.gemini/antigravity-cli/settings.json`, Antigravity matches MCP tools using
