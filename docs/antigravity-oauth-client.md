@@ -38,15 +38,15 @@ CLI, read-only `session_list` and `thought_stats` calls passing, and owner-only
 `0600` permissions on both `~/.gemini/config/mcp_config.json` and
 `~/.gemini/antigravity-cli/mcp_oauth_tokens.json`.
 
-> **Refresh-token caveat (`agy 1.5.30`).** Open Brain defines no
-> resource-specific authorization scopes, so its protected-resource metadata
-> omits `scopes_supported` per RFC 9728. As of `agy 1.5.30`, Antigravity only
-> appends `offline_access` when a resource server advertises scopes, and ignores
-> an explicit `oauth.scopes` array in `mcp_config.json`. Auth0 therefore issues
-> an **access token only** (24 hours under Auth0's default API settings) with no
-> `refresh_token`. When it expires, re-authenticate via `/mcp` → `openbrain` →
-> **Authenticate** (paste-code flow). Re-check with the keys-only command below
-> after future `agy` upgrades.
+> **Refresh-token caveat (`agy 1.5.30`).** Against this deployment, `agy 1.5.30`
+> sent an authorization request with no `scope` parameter, and Auth0 issued an
+> **access token only** (24 hours under Auth0's default API settings) with no
+> `refresh_token`. Google's `mcp_config.json` schema documents only
+> `oauth.clientId` and optional `oauth.clientSecret` (no `scopes` setting), and
+> adding an undocumented `oauth.scopes` key produced the same access-token-only
+> result. When the access token expires, re-authenticate via `/mcp` →
+> `openbrain` → **Authenticate** (paste-code flow). Re-check with the keys-only
+> command below after future `agy` upgrades.
 
 > **Scope: Auth0, as we run it today.** This documents the one OAuth provider
 > and flow this project operates — **Auth0**, with a Native/public PKCE client.
@@ -110,8 +110,8 @@ CLI, read-only `session_list` and `thought_stats` calls passing, and owner-only
    parameter as the API audience.
 
 4. In the Open Brain **Auth0 API → Settings**, enable **Allow Offline Access**
-   so Auth0 is ready to issue refresh tokens if a future Antigravity release
-   requests `offline_access`.
+   (forward prep for a future Antigravity release that requests
+   `offline_access`; `agy 1.5.30` currently receives an access token only).
 
 ## Auth0 application setup (pre-registered Native client)
 
@@ -119,7 +119,8 @@ Create a dedicated Auth0 **Application** with:
 
 - Type **Native**, Token Endpoint Authentication Method **None**, **no client
   secret**.
-- Grants: **Authorization Code + PKCE** and **Refresh Token**.
+- Grants: **Authorization Code + PKCE** and **Refresh Token** (forward prep for
+  a future `agy` release).
 - **Allowed Callback URLs**:
 
   ```text
@@ -231,12 +232,17 @@ jq 'with_entries(.value |= (.token | keys))' \
   ~/.gemini/antigravity-cli/mcp_oauth_tokens.json
 ```
 
-On **2026-12-14** with `agy 1.5.30`, the Open Brain entry contained
+On **2026-12-14** with `agy 1.5.30`, the authorization request observed in Auth0
+logs carried no `scope` parameter (`client_id`, `redirect_uri`,
+`response_type=code`, `code_challenge`/`S256`, `resource`, and `state` only),
+and the Open Brain store entry contained
 `["access_token", "expires_in", "expiry", "token_type"]` — **no
-`refresh_token`**. Testing an explicit `"scopes": ["openid", "offline_access"]`
-under `openbrain.oauth` produced the same access-token-only result, confirming
-`agy 1.5.30` ignores `oauth.scopes` and only appends `offline_access` when a
-resource server advertises scopes.
+`refresh_token`**. Google's MCP property table documents no scopes setting under
+`oauth`, and testing an undocumented `"scopes": ["openid", "offline_access"]`
+key under `openbrain.oauth` produced the same access-token-only result. Do not
+add `scopes_supported` to Open Brain's protected-resource metadata to work
+around this; Open Brain defines no resource-specific scopes, and other clients
+depend on that field staying omitted per RFC 9728.
 
 Because Auth0 issues no refresh token in this flow, `openbrain` stays
 authenticated for the Auth0 API's access-token lifetime (24 hours by default)
@@ -308,8 +314,8 @@ check and Caddy log path discrimination are in
   has an active admission row via `subject-admin`
   ([oauth-subjects.md](oauth-subjects.md)).
 - **`openbrain` asks to authenticate again after ~24 hours** — expected on
-  `agy 1.5.30` because no `refresh_token` is issued when `scopes_supported` is
-  omitted (see
+  `agy 1.5.30`, which sends no `scope` parameter and receives an access token
+  only with no `refresh_token` (see
   [Credential store and refresh-token
   check](#credential-store-and-refresh-token-check)). Re-run `/mcp` →
   `openbrain` → **Authenticate**.
