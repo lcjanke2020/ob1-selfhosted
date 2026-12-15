@@ -230,20 +230,20 @@ verify owner-only `0600` permissions **without printing file contents**:
 
 ```bash
 ls -l ~/.gemini/antigravity*/mcp_oauth_tokens.json
-stat -c '%a %U:%G %n' \
-  ~/.gemini/config/mcp_config.json \
-  ~/.gemini/antigravity-cli/mcp_oauth_tokens.json
+token_file=~/.gemini/antigravity-cli/mcp_oauth_tokens.json
+stat -c '%a %U:%G %n' ~/.gemini/config/mcp_config.json "$token_file"
 ```
 
-Adjust the second path if `ls` found
-`~/.gemini/antigravity/mcp_oauth_tokens.json` on your build. Expect `600` on
-both files. To inspect token structure without printing any secret values — even
-if a future release changes `.token` to a string or omits it — run a guarded
-keys-only check:
+If `ls` lists more than one file, or only
+`~/.gemini/antigravity/mcp_oauth_tokens.json`, set `token_file` to the file
+whose modification time updated during your last `/mcp` → **Authenticate**, and
+use that path for both `stat` and `jq`. Expect `600` on both files. To inspect
+token structure without printing any secret values — even if a future release
+changes `.token` to a string or omits it — run a guarded keys-only check:
 
 ```bash
 jq 'with_entries(.value |= (if type == "object" then (.token | if type == "object" then keys else type end) else type end))' \
-  ~/.gemini/antigravity-cli/mcp_oauth_tokens.json
+  "$token_file"
 ```
 
 On **2026-12-14** with `agy 1.5.30`, the authorization request observed in Auth0
