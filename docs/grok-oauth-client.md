@@ -308,7 +308,7 @@ and do not remove the server (`x` in `/mcps`, then `y`, or
 `grok mcp remove openbrain`). `grok logout` and `/logout` sign the Grok account
 out. This guide did not test whether they also remove the MCP token file.
 
-## Skill installation
+## Skill installation and MCP permissions
 
 Grok loads user skills from `~/.grok/skills/<name>/`. Install the session
 workflow as a symlink rather than a copy:
@@ -323,6 +323,28 @@ Adjust the source path to your `ob1-selfhosted` checkout. See
 [`skills/session-tracker/SKILL.md`](../skills/session-tracker/SKILL.md) for the
 usage contract. The 2.0.21 smoke test called the MCP tools directly and did not
 separately check that this symlink was discovered.
+
+Grok names each MCP tool `server__tool`. Open Brain's writes are
+`openbrain__update_thought`, `openbrain__move_thought`, and
+`openbrain__forget_thought`. The 2.0.21 user guide matches those names with
+`MCPTool(...)` in `~/.grok/config.toml`. It also accepts the Claude spelling
+`mcp__openbrain__update_thought`. Antigravity's `mcp(openbrain/update_thought)`
+form is not a Grok rule. With no mode set, a 2.0.21 TUI session starts in
+Auto-review when that feature is on, and in ask when it is off. Neither is a
+substitute for a rule on these tools. `deny` blocks the call. `ask` prompts,
+except that always-approve skips ordinary prompts; `deny` still applies. Put the
+three write tools in `ask` or `deny` so the staged `session_capture` update
+stays a step you run on purpose. This guide read that spelling from the 2.0.21
+user guide and did not execute a blocked call.
+
+```toml
+[permission]
+ask = [
+  "MCPTool(openbrain__update_thought)",
+  "MCPTool(openbrain__move_thought)",
+  "MCPTool(openbrain__forget_thought)",
+]
+```
 
 ## Smoke test and provenance
 
