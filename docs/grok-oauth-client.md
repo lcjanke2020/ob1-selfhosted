@@ -73,9 +73,13 @@ was not created on this run.
   egress allowlist is independently verified.
 - For a **local single-box Compose install** — or a split-Qubes tailnet branch
   with [native access tokens](native-access-tokens.md) explicitly enabled — you
-  can skip OAuth and pass the token in `headers` instead (`x-brain-key`). On
-  OAuth-only deployments (single-host Pattern B and default Qubes),
-  `x-brain-key` is disabled.
+  can skip OAuth and pass the token in `headers` instead (`x-brain-key`). A
+  native token is a live credential. Do not pass it to `grok mcp add --header`:
+  that command stores the header verbatim, and the shell keeps it in history.
+  Write `~/.grok/config.toml` directly, mode `0600`, and prefer a `${ENV_VAR}`
+  reference over a literal token. Do not put the token in a project
+  `.grok/config.toml`. On OAuth-only deployments (single-host Pattern B and
+  default Qubes), `x-brain-key` is disabled.
 
 ## Prerequisites
 
