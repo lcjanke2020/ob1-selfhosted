@@ -251,59 +251,57 @@ Auth0 callback, and start the sign-in again.
 ## Credential store and refresh-token check
 
 On the 2.0.21 daemon route the token file was
-`~/.grok/agent-host/grok-mcp/mcp-auth.json`, mode `0600`. The user guide also
-names `~/.grok/mcp_credentials.json`. Use whichever file the sign-in just
-updated:
+`~/.grok/agent-host/grok-mcp/mcp-auth.json`, mode `0600`. A `/mcps` sign-in on
+that route writes this file. The user guide also names
+`~/.grok/mcp_credentials.json`. This sign-in did not create it. When another
+sign-in does, that file keeps the grant under `token_response` rather than
+`tokens`, and the check below would report no refresh token. Do not point the
+check at it:
 
 ```bash
-ls -lt ~/.grok/agent-host/grok-mcp/mcp-auth.json ~/.grok/mcp_credentials.json 2>/dev/null || true
-token_file=${GROK_MCP_AUTH_FILE:-$HOME/.grok/agent-host/grok-mcp/mcp-auth.json}
-if [ ! -f "$token_file" ] && [ -f "$HOME/.grok/mcp_credentials.json" ]; then
-  token_file=$HOME/.grok/mcp_credentials.json
-fi
+token_file=$HOME/.grok/agent-host/grok-mcp/mcp-auth.json
 stat -c '%a %U:%G %n' "$HOME/.grok/config.toml" "$token_file"
 ```
 
 Expect `600` and your own user and group. This keys-only check prints key names,
 whether a refresh token is present, and the granted scope string. It does not
-print token values. The scope expression accepts only a short token of letters,
+print token values. An entry that is not an object, such as a top-level
+`version` number, is skipped, so one odd entry does not stop the rest of the
+file from printing. The scope expression accepts only a short token of letters,
 digits, underscores, and spaces, so a value that does not look like a scope is
-replaced rather than shown:
+replaced rather than shown. The server label stops at `@` and drops a URL
+suffix:
 
 ```bash
-jq 'to_entries | map({
-  server: (.key | split("@")[0]),
-  token_keys: (
-    if (.value | type) == "object" and (.value.tokens | type) == "object"
-    then .value.tokens | keys
-    else (.value | type)
-    end
-  ),
-  scope: (
-    if (.value.tokens.scope | type) == "string"
-      and (.value.tokens.scope | test("^[A-Za-z0-9_ ]+$"))
-      and ((.value.tokens.scope | length) < 80)
-    then .value.tokens.scope
-    else "(not a scope string)"
-    end
-  ),
-  refresh_present: (
-    if (.value.tokens | type) == "object"
-    then (.value.tokens | has("refresh_token"))
-    else false
-    end
-  )
-})' "$token_file"
+jq 'to_entries
+  | map(select(.value | type == "object"))
+  | map(
+      ((.value.tokens | objects) // {}) as $t
+      | {
+          server: (.key | split("@")[0] | sub(":https?://.*$"; "")),
+          token_keys: ($t | keys),
+          scope: (
+            if ($t.scope | type) == "string"
+              and ($t.scope | test("^[A-Za-z0-9_ ]+$"))
+              and (($t.scope | length) < 80)
+            then $t.scope
+            else "(not a scope string)"
+            end
+          ),
+          refresh_present: ($t | has("refresh_token"))
+        }
+    )' "$token_file"
 ```
 
-On **2026-12-17** with **Grok CLI 2.0.21**, the `openbrain` entry's token keys
-were `access_token`, `expires_in`, `id_token`, `refresh_token`, `scope`, and
-`token_type`. `scope` was `openid offline_access`, `refresh_present` was `true`,
-and `expires_in` was `86400` (the access token's lifetime, not the refresh
-token's). That is the stored grant. It does not by itself prove that a later
-expiry renews without a browser. For that, wait until the access token has
-expired, leave the refresh token in place, call a read-only tool again, and
-confirm a `sertft` event in Auth0 **Monitoring → Logs**, as described in
+On **2026-12-17** with **Grok CLI 2.0.21**, that check printed server
+`inline:openbrain` and token keys `access_token`, `expires_in`, `id_token`,
+`refresh_token`, `scope`, and `token_type`. `scope` was `openid offline_access`,
+`refresh_present` was `true`, and `expires_in` was `86400` (the access token's
+lifetime, not the refresh token's). That is the stored grant. It does not by
+itself prove that a later expiry renews without a browser. For that, wait until
+the access token has expired, leave the refresh token in place, call a read-only
+tool again, and confirm a `sertft` event in Auth0 **Monitoring → Logs**, as
+described in
 [codex-oauth-client.md](codex-oauth-client.md#restart-and-refresh-verification).
 Do not sign out to test renewal. Signing out deletes the stored credentials.
 
