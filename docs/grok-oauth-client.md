@@ -345,16 +345,17 @@ the call. `ask` prompts. In the ordinary pipeline a remembered grant can satisfy
 an `ask` rule instead of prompting again. The 2.0.21 user guide says
 always-approve still applies `deny`, does not consult remembered grants, and
 does not prompt for an `ask` rule on a non-shell tool, which is what an MCP tool
-is. On that route a shell `ask` rule can still prompt. `deny` is the block that
-still applies either way. The same guide says permission rules are read once,
-when a session starts, and a change applies to the next session. Ask before the
-three destructive thought tools, and also before `openbrain__session_capture`
-and `openbrain__session_update_status`, so each session save stays a step you
-run on purpose. Do not `deny` `session_capture` when the smoke test must run it:
-`deny` disables the call, while `ask` prompts. `capture_thought` and
-`restore_thought` stay ungated until you add rules for them. This guide read the
-rule spelling, the remembered-grant step, and the always-approve short-circuit
-from the 2.0.21 user guide. It did not execute a blocked call or a prompt.
+is. On the daemon route, under always-approve, a shell `ask` rule can still
+prompt. `deny` is the block that still applies either way. The same guide says
+permission rules are read once, when a session starts, and a change applies to
+the next session. Ask before the three destructive thought tools, and also
+before `openbrain__session_capture` and `openbrain__session_update_status`, so
+each session save stays a step you run on purpose. Do not `deny`
+`session_capture` when the smoke test must run it: `deny` disables the call,
+while `ask` prompts. `capture_thought` and `restore_thought` stay ungated until
+you add rules for them. This guide read the rule spelling, the remembered-grant
+step, and the always-approve short-circuit from the 2.0.21 user guide. It did
+not execute a blocked call or a prompt.
 
 ```toml
 [permission]
