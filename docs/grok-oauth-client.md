@@ -235,12 +235,15 @@ the service does not keep.
 3. Open that exact URL in a browser on **the same machine**. With no display,
    Grok does not launch one; the panel still holds the URL. From another
    computer, forward the callback port before opening the URL, for example
-   `ssh -N -o ExitOnForwardFailure=yes -L 4323:127.0.0.1:4323 user@grok-host`,
-   and keep that session up until the browser returns. Without
-   `ExitOnForwardFailure`, ssh still opens the connection when it cannot bind
-   `4323` on the browser machine, and the callback then hits whatever already
-   owns that port. PKCE stops the code from being redeemed, but the sign-in
-   stalls.
+   `ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:4323:127.0.0.1:4323 user@grok-host`,
+   and keep that session up until the browser returns. Pin the listen address.
+   On OpenSSH 10.2p1, `-L 4323:127.0.0.1:4323` while `127.0.0.1:4323` is already
+   taken still listens on `[::1]:4323`, prints `Address already in use` for the
+   IPv4 bind, and stays up. `ExitOnForwardFailure` does not fire, so a browser
+   that calls back on `127.0.0.1` hits the other process. The same OpenSSH exits
+   when the forward is pinned to `127.0.0.1` and that address is taken. Without
+   `ExitOnForwardFailure`, ssh also stays up when it cannot bind the port at
+   all. PKCE stops the code from being redeemed, but the sign-in stalls.
 4. Complete Auth0 sign-in and consent. The panel clears when the callback is
    accepted, and that session can call the tools without a further restart.
 
