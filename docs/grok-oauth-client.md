@@ -216,7 +216,13 @@ Brain. When Grok's background service runs the session, sign in from `/mcps`. On
 that service keeps. A tool call in the session that signed in is the check that
 the grant works.
 
-1. Open `/mcps`. Press `r` if you just edited `config.toml`.
+1. Open `/mcps`. Press `r` if you just edited `config.toml` and you only need
+   the server list to refresh. On the daemon route, `callbackPort`, `clientId`,
+   and `scopes` take effect in a session new enough to read them. An older
+   session still signs in on `127.0.0.1` and a free port. If the authorization
+   URL's `redirect_uri` is not `http://127.0.0.1:<callbackPort>/callback`, quit
+   and start a new session, then sign in again. Auth0 reports that as
+   `Callback URL mismatch` even when the registered callback is already right.
 2. Select `openbrain` and press `i`. Leave that panel open. It listens on
    `127.0.0.1:4323` and shows the authorization URL. Copy it from the panel.
    Never paste it into chat, issues, logs, or a committed file.
@@ -327,7 +333,9 @@ SQL check and Caddy log path discrimination are in
   for the real event (Open Redirect Protection hides the error in the browser).
   - `Callback URL mismatch`: the Allowed Callback URL must be exactly
     `http://127.0.0.1:<callbackPort>/callback`. `localhost` does not match
-    `127.0.0.1`. Update Auth0, then start the sign-in again.
+    `127.0.0.1`. Also read `redirect_uri` in the authorization URL. A session
+    that was already running when you set `callbackPort` can still pick a free
+    port. Start a new session and sign in again before changing Auth0.
   - `no connections enabled for the client`: enable your intended login
     connection on the Native application's **Connections** tab.
   - Missing client grant under `require_client_grant`: add a **User-Delegated
