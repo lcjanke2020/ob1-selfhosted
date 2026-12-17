@@ -339,14 +339,20 @@ spelling `mcp__openbrain__update_thought`. Antigravity's
 `mcp(openbrain/update_thought)` form is not a Grok rule. With no mode set, a
 2.0.21 TUI session starts in Auto-review when that feature is on, and in ask
 when it is off. Neither is a substitute for a rule on these tools. `deny` blocks
-the call. `ask` prompts, except that always-approve skips ordinary prompts;
-`deny` still applies. Ask before the three destructive thought tools, and also
-before `openbrain__session_capture` and `openbrain__session_update_status`, so
-each session save stays a step you run on purpose. Do not `deny`
-`session_capture` when the smoke test must run it: `deny` disables the call,
-while `ask` prompts. `capture_thought` and `restore_thought` stay ungated until
-you add rules for them. This guide read that spelling from the 2.0.21 user guide
-and did not execute a blocked call.
+the call. `ask` prompts. In the ordinary pipeline a remembered grant can satisfy
+an `ask` rule instead of prompting again. The 2.0.21 user guide says
+always-approve still applies `deny`, does not consult remembered grants, and
+does not prompt for an `ask` rule on a non-shell tool, which is what an MCP tool
+is. On that route a shell `ask` rule can still prompt. `deny` is the block that
+still applies either way. The same guide says permission rules are read once,
+when a session starts, and a change applies to the next session. Ask before the
+three destructive thought tools, and also before `openbrain__session_capture`
+and `openbrain__session_update_status`, so each session save stays a step you
+run on purpose. Do not `deny` `session_capture` when the smoke test must run it:
+`deny` disables the call, while `ask` prompts. `capture_thought` and
+`restore_thought` stay ungated until you add rules for them. This guide read the
+rule spelling, the remembered-grant step, and the always-approve short-circuit
+from the 2.0.21 user guide. It did not execute a blocked call or a prompt.
 
 ```toml
 [permission]
@@ -361,8 +367,9 @@ ask = [
 
 ## Smoke test and provenance
 
-1. In a Grok session that has reloaded the config, run read-only `session_list`
-   and `thought_stats`.
+1. In a new Grok session, run read-only `session_list` and `thought_stats`.
+   Permission rules are read once, when that session starts. Pressing `r` in
+   `/mcps` refreshes the server list and does not reload them.
 2. Follow the staged `session_capture` round-trip (create, record the returned
    integer `id`, look up, update with the same `id`) in
    [codex-oauth-client.md](codex-oauth-client.md#smoke-test-and-staged-session-import).
