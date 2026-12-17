@@ -229,8 +229,9 @@ the service does not keep.
    and start a new session, then sign in again. Auth0 reports that as
    `Callback URL mismatch` even when the registered callback is already right.
 2. Select `openbrain` and press `i`. Leave that panel open. It listens on
-   `127.0.0.1:4323` and shows the authorization URL. Copy it from the panel.
-   Never paste it into chat, issues, logs, or a committed file.
+   `127.0.0.1:4323` and shows the authorization URL. Press `c` to copy it, or
+   `s` to show it as one line and copy that. A wrapped copy can drop the query
+   string. Never paste the URL into chat, issues, logs, or a committed file.
 3. Open that exact URL in a browser on **the same machine**. With no display,
    Grok does not launch one; the panel still holds the URL. From another
    computer, forward the callback port before opening the URL, for example
@@ -346,6 +347,10 @@ SQL check and Caddy log path discrimination are in
   - Missing client grant under `require_client_grant`: add a **User-Delegated
     Access grant** for the Native application on the Open Brain API
     ([auth0-setup-dangers.md](auth0-setup-dangers.md), check 5).
+- **Auth0 log says `Missing required parameter: response_type` with `qs: {}`** —
+  the browser opened only the tenant URL because a line-wrapped copy dropped the
+  query string. Press `s` on the sign-in panel and copy that single line. Do not
+  paste the URL into chat.
 - **The browser never returns to the sign-in panel** — the page was opened on a
   machine whose `127.0.0.1` is not the Grok host. Open it in a browser on that
   host, or forward `callbackPort` to the host before opening the URL. The panel
