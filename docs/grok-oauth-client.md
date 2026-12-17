@@ -216,6 +216,11 @@ Brain. When Grok's background service runs the session, sign in from `/mcps`. On
 that service keeps. A tool call in the session that signed in is the check that
 the grant works.
 
+Do not use `grok mcp login` for that sign-in. On 2.0.21 the command tells a
+daemon session it cannot sign in there, because the background service keeps the
+MCP sign-ins. Doctor may still name `grok mcp login`. That hint is for a sign-in
+the service does not keep.
+
 1. Open `/mcps`. Press `r` if you just edited `config.toml` and you only need
    the server list to refresh. On the daemon route, `callbackPort`, `clientId`,
    and `scopes` take effect in a session new enough to read them. An older
