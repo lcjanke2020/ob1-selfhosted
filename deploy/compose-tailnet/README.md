@@ -237,6 +237,12 @@ is a client_secret paste mismatch — see the failure-mode catalog in
 > using Antigravity's fixed `https://antigravity.google/oauth-callback`
 > paste-code redirect URI. See
 > [`docs/antigravity-oauth-client.md`](../../docs/antigravity-oauth-client.md).
+>
+> **Connecting a local Grok CLI?** Same pre-registered public-PKCE Native client
+> shape as Codex (no client secret, no DCR window), with a fixed loopback
+> callback `http://127.0.0.1:<port>/callback` and `openid` + `offline_access` so
+> Auth0 can issue a refresh token. See
+> [`docs/grok-oauth-client.md`](../../docs/grok-oauth-client.md).
 
 ### Connect an unattended agent
 
