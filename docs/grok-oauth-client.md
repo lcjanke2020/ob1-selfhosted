@@ -211,9 +211,10 @@ press `r` in `/mcps` or start a new session.
 
 The operator does this in their own Grok TUI, on the machine that will call Open
 Brain. When Grok's background service runs the session, sign in from `/mcps`. On
-2.0.21, `grok mcp doctor` says it does not read the sign-ins that service keeps
-and names `/mcps` as the sign-in. This guide did not re-run doctor after the
-successful login.
+2.0.21, after that sign-in succeeded, `grok mcp doctor` still reported
+`needs sign-in` and said to sign in from `/mcps`. It does not read the sign-ins
+that service keeps. A tool call in the session that signed in is the check that
+the grant works.
 
 1. Open `/mcps`. Press `r` if you just edited `config.toml`.
 2. Select `openbrain` and press `i`. Leave that panel open. It listens on
@@ -343,10 +344,10 @@ SQL check and Caddy log path discrimination are in
   `resource` equals the Auth0 API Identifier byte-for-byte, and the user's `sub`
   has an active admission row via `subject-admin`
   ([oauth-subjects.md](oauth-subjects.md)).
-- **`grok mcp doctor` still says `needs sign-in`** — on 2.0.21, doctor says it
-  does not read the background service's sign-ins. A successful tool call in the
-  session that signed in is the check. The token file above is the record of
-  that sign-in.
+- **`grok mcp doctor` still says `needs sign-in`** — expected on 2.0.21 after a
+  successful `/mcps` sign-in. Doctor does not read the background service's
+  sign-ins and tells you to sign in from `/mcps`. A successful tool call in that
+  session is the check. The token file above is the record of that sign-in.
 - **No `refresh_token`** — the stored scope is missing `offline_access`, the API
   does not allow offline access, or the application does not allow the
   refresh-token grant. Fix those, sign in again, and re-run the keys-only check.
