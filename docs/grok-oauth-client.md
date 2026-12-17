@@ -303,7 +303,10 @@ the access token has expired, leave the refresh token in place, call a read-only
 tool again, and confirm a `sertft` event in Auth0 **Monitoring → Logs**, as
 described in
 [codex-oauth-client.md](codex-oauth-client.md#restart-and-refresh-verification).
-Do not sign out to test renewal. Signing out deletes the stored credentials.
+Leave that file in place for the renewal check. Do not delete `mcp-auth.json`,
+and do not remove the server (`x` in `/mcps`, then `y`, or
+`grok mcp remove openbrain`). `grok logout` and `/logout` sign the Grok account
+out. This guide did not test whether they also remove the MCP token file.
 
 ## Skill installation
 
