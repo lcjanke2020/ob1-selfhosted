@@ -96,7 +96,12 @@ was not created on this run.
    grok --version
    ```
 
-   This guide was verified on **2.0.21**.
+   This guide was verified on **2.0.21**. That build's version line also prints
+   `public 1.0.112` and `[unified]`. The installer at
+   `https://x.ai/cli/install.sh` follows the stable channel, which was
+   **1.0.112** on 2026-12-17 (`https://x.ai/cli/stable`). **2.0.21** is the
+   unified build (`https://x.ai/cli/unified/latest` on that date), installed
+   from `https://x.ai/cli/unified/install.sh`.
 
 3. In **Auth0 Dashboard → Settings → Advanced**, enable **Resource Parameter
    Compatibility Profile** so Auth0 treats the standards-based OAuth `resource`
