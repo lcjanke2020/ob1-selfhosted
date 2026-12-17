@@ -235,8 +235,12 @@ the service does not keep.
 3. Open that exact URL in a browser on **the same machine**. With no display,
    Grok does not launch one; the panel still holds the URL. From another
    computer, forward the callback port before opening the URL, for example
-   `ssh -L 4323:127.0.0.1:4323 user@grok-host`, and keep the panel up until the
-   browser returns.
+   `ssh -N -o ExitOnForwardFailure=yes -L 4323:127.0.0.1:4323 user@grok-host`,
+   and keep that session up until the browser returns. Without
+   `ExitOnForwardFailure`, ssh still opens the connection when it cannot bind
+   `4323` on the browser machine, and the callback then hits whatever already
+   owns that port. PKCE stops the code from being redeemed, but the sign-in
+   stalls.
 4. Complete Auth0 sign-in and consent. The panel clears when the callback is
    accepted, and that session can call the tools without a further restart.
 
