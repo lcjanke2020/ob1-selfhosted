@@ -258,16 +258,19 @@ rather than assuming another harness's env var or storage layout applies.
   and `CODEX_THREAD_ID` as a cross-check, not as two ids. Like the other env
   vars here this is advisory, not a contract; if it is unset, don't invent one.
 - **Transcript:** Codex records each session as a rollout file under
-  `~/.codex/sessions/<YYYY>/<MM>/<DD>/`, named
-  `rollout-<timestamp>-<session_id>.jsonl`. Check by **glob** —
-  `~/.codex/sessions/*/*/*/*-<session_id>.jsonl` — and confirm it exists **and
+  `<root>/sessions/<YYYY>/<MM>/<DD>/`, named
+  `rollout-<timestamp>-<session_id>.jsonl`, where `<root>` is `$CODEX_HOME` when
+  that variable is set and `~/.codex` otherwise — all Codex state, sessions
+  included, moves with `CODEX_HOME`, so resolve the root first rather than
+  hard-coding `~/.codex`. Check by **glob** —
+  `<root>/sessions/*/*/*/*-<session_id>.jsonl` — and confirm it exists **and
   holds real turns** before stamping. When the agent runs inside a sandbox that
-  denies reads under `~/.codex/sessions` (Codex's own restricted profiles do),
-  the file route cannot be checked from inside; use the harness route instead:
-  the Codex TUI's `codex_tui` MCP server exposes `read_thread(thread_id)`, and a
-  successful read that returns the conversation's own turns verifies the handle
-  without filesystem access. Say which route verified the handle in
-  `resume_context`.
+  denies reads under that sessions directory (Codex's own restricted profiles
+  deny the default location), the file route cannot be checked from inside; use
+  the harness route instead: the Codex TUI's `codex_tui` MCP server exposes
+  `read_thread(thread_id)`, and a successful read that returns the
+  conversation's own turns verifies the handle without filesystem access. Say
+  which route verified the handle in `resume_context`.
 
 Before stamping a new or replacement handle, verify either its matching local
 file (including substantive turns) or, for a harness with supported sync, that
