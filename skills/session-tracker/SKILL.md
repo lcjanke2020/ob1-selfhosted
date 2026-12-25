@@ -250,6 +250,28 @@ rather than assuming another harness's env var or storage layout applies.
   can disable sync. Check the interactive picker's remote tab (switch with
   `Tab`) rather than assuming locality; if it cannot be checked, report that.
 
+**Codex**
+
+- **Id:** exposed in the environment as `CODEX_SESSION_ID` (a UUID). In the
+  Codex TUI/desktop app `CODEX_THREAD_ID` is also set and, as observed with
+  Codex 0.180.0, holds the same value — treat `CODEX_SESSION_ID` as the handle
+  and `CODEX_THREAD_ID` as a cross-check, not as two ids. Like the other env
+  vars here this is advisory, not a contract; if it is unset, don't invent one.
+- **Transcript:** Codex records each session as a rollout file under
+  `<root>/sessions/<YYYY>/<MM>/<DD>/`, named
+  `rollout-<timestamp>-<session_id>.jsonl`, where `<root>` is `$CODEX_HOME` when
+  that variable is set and `~/.codex` otherwise — all Codex state, sessions
+  included, moves with `CODEX_HOME`, so resolve the root first rather than
+  hard-coding `~/.codex`. Check by **glob** —
+  `<root>/sessions/*/*/*/*-<session_id>.jsonl` — and confirm it exists **and
+  holds real turns** before stamping. When the agent runs inside a sandbox that
+  denies reads under that sessions directory (Codex's own restricted profiles
+  deny the default location), the file route cannot be checked from inside; use
+  the harness route instead: the Codex TUI's `codex_tui` MCP server exposes
+  `read_thread(thread_id)`, and a successful read that returns the
+  conversation's own turns verifies the handle without filesystem access. Say
+  which route verified the handle in `resume_context`.
+
 Before stamping a new or replacement handle, verify either its matching local
 file (including substantive turns) or, for a harness with supported sync, that
 the remote session resolves in its picker. Record non-default transcript paths
@@ -265,11 +287,11 @@ refresh rule below.
   host that merely verified a remote handle. If the origin is unknown, omit
   those fields and record the verification environment in `resume_context`.
   `harness` selects the resume mechanism. For a listed harness, use the resume
-  table's exact stored value: `harness = "Claude Code"` or
-  `harness = "GitHub Copilot CLI"`. These are documentation conventions, not a
-  schema-enforced enum; for an unlisted harness, use its stable product name
-  consistently. See _Resuming the actual conversation from the CLI_ below for
-  how the fields are used together.
+  table's exact stored value: `harness = "Claude Code"`,
+  `harness = "GitHub Copilot CLI"`, or `harness = "Codex"`. These are
+  documentation conventions, not a schema-enforced enum; for an unlisted
+  harness, use its stable product name consistently. See _Resuming the actual
+  conversation from the CLI_ below for how the fields are used together.
 - **Refresh caveat:** on a re-capture (with `id`), the server
   **COALESCE-preserves** `session_id` — omitting it **keeps** the stored handle,
   but does **not** preserve `harness`, `machine`, or `working_dir`; omitted
@@ -486,10 +508,11 @@ Manual resume, search-driven:
    supported remote picker, and infer a harness only when the handle resolves.
 3. **Resume with the matching harness:**
 
-   | Stored `harness` value | Resume with                                                                  | Availability check                                     |
-   | ---------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------ |
-   | `"Claude Code"`        | `claude --resume <session_id>`                                               | Recorded machine; confirm the local transcript glob    |
-   | `"GitHub Copilot CLI"` | `copilot --resume <session_id>`; `/resume <session_id>` inside an active CLI | Check both local and remote tabs in the session picker |
+   | Stored `harness` value | Resume with                                                                  | Availability check                                                                          |
+   | ---------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+   | `"Claude Code"`        | `claude --resume <session_id>`                                               | Recorded machine; confirm the local transcript glob                                         |
+   | `"GitHub Copilot CLI"` | `copilot --resume <session_id>`; `/resume <session_id>` inside an active CLI | Check both local and remote tabs in the session picker                                      |
+   | `"Codex"`              | `codex resume <session_id>`                                                  | Recorded machine; confirm the local transcript glob, or `read_thread` via the Codex TUI MCP |
 
    On the origin machine, start from `working_dir`. Elsewhere, use the
    equivalent checkout identified by `repo_url`, `branch`, and `head`; the
