@@ -113,7 +113,7 @@ One line per layer; each links to its section of
   pinned-everything JWT validation; boot-time JWKS probe; shaped auth failures
   that close a credential-status side-channel; shared 1 MiB request-body caps
   before authenticated MCP or REST JSON parsing, including on direct/private
-  paths that bypass the Funnel edge.
+  paths that bypass the Funnel edge; a 20-message cap on one MCP batch.
 - [**Database**](security-model.md#database-layer) — nine named role identities
   across two disjoint clusters, plus forced RLS on memory rows; missing audience
   context matches nothing, the app cannot DELETE thoughts or mutate token
