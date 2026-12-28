@@ -26,7 +26,8 @@ export const MAX_MCP_BATCH_MESSAGES = 20;
 // read it, and it keeps reporting malformed JSON itself.
 export const mcpBatchLimit: MiddlewareHandler = async (c, next) => {
   if (c.req.method === "POST") {
-    const count = batchLength(await c.req.text());
+    // The transport reports a failed read: it gets the same cached rejection.
+    const count = batchLength(await c.req.text().catch(() => ""));
     if (count > MAX_MCP_BATCH_MESSAGES) {
       return c.json({
         jsonrpc: "2.0",

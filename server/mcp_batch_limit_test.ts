@@ -3,6 +3,7 @@
 // the byte ceiling alone lets one request hold the event loop for seconds.
 // These tests use the exact middleware mounted by index.ts in front of the
 // real transport; only auth and the tool registrations are left out.
+// mcp_routes_test.ts checks that index.ts really mounts it on both paths.
 
 import { StreamableHTTPTransport } from "@hono/mcp";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -34,12 +35,13 @@ function makeApp() {
 
   return {
     transportCalls: () => transportCalls,
-    post: (path: string, body: BodyInit) =>
+    post: (path: string, body: BodyInit, headers = {}) =>
       app.request(path, {
         method: "POST",
         headers: {
           "content-type": "application/json",
           accept: "application/json, text/event-stream",
+          ...headers,
         },
         body,
       }),
@@ -121,6 +123,25 @@ Deno.test("MCP batch limit leaves single messages to the transport", async (t) =
     await t.step(`${path} malformed`, async () => {
       const fixture = makeApp();
       const response = await fixture.post(path, "[{");
+      assertEquals(response.status, 400);
+      assertEquals((await response.json()).error.code, -32700);
+      assertEquals(fixture.transportCalls(), 1);
+    });
+  }
+});
+
+Deno.test("MCP batch limit leaves an interrupted upload to the transport", async (t) => {
+  for (const path of MCP_PATHS) {
+    await t.step(path, async () => {
+      const fixture = makeApp();
+      const body = new ReadableStream({
+        start: (controller) => controller.error(new Error("interrupted")),
+      });
+      // With a declared length the byte limit does not read the body, so the
+      // batch limit is the first reader.
+      const response = await fixture.post(path, body, {
+        "content-length": "42",
+      });
       assertEquals(response.status, 400);
       assertEquals((await response.json()).error.code, -32700);
       assertEquals(fixture.transportCalls(), 1);
