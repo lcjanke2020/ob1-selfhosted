@@ -269,6 +269,9 @@ Deno.test("parseSessionToml rejects malformed artifacts without rewriting them",
 });
 
 Deno.test("parseSessionToml caps the number of artifacts", () => {
+  // The README, docs/ and the session-tracker skill state this number.
+  assertEquals(MAX_SESSION_ARTIFACTS, 250);
+
   const withArtifacts = (count: number) =>
     'title = "t"\n' + '[[artifacts]]\nkind = "k"\ntitle = "a"\n'.repeat(count);
 
