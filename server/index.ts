@@ -76,7 +76,7 @@ import {
 } from "./metadata_notifications.ts";
 import { pingDb } from "./queries.ts";
 import { readinessResponse } from "./readiness.ts";
-import { mcpRequestBodyLimit } from "./request_body_limit.ts";
+import { mcpBatchLimit, mcpRequestBodyLimit } from "./request_body_limit.ts";
 
 // Hono Variables typed so `c.set/c.get` on door/sub/tokenLabel are checked
 // at the boundaries (requireAuth sets, /mcp + / handlers get). Without
@@ -160,26 +160,38 @@ function authContextOr500(c: Context<{ Variables: AppVariables }>):
 
 // Order is deliberate: failed auth keeps its separately bounded body reader
 // for JSON-RPC id correlation, while admitted requests hit the 1 MiB transport
-// cap before @hono/mcp can buffer and parse the body.
-app.all("/mcp", requireRequestAuth, mcpRequestBodyLimit, async (c) => {
-  const auth = authContextOr500(c);
-  if (auth instanceof Response) return auth;
-  const transport = new StreamableHTTPTransport();
-  const server = createMcpServer(pool, auth);
-  await server.connect(transport);
-  return transport.handleRequest(c);
-});
+// cap and then the batch-length cap before @hono/mcp can process the body.
+app.all(
+  "/mcp",
+  requireRequestAuth,
+  mcpRequestBodyLimit,
+  mcpBatchLimit,
+  async (c) => {
+    const auth = authContextOr500(c);
+    if (auth instanceof Response) return auth;
+    const transport = new StreamableHTTPTransport();
+    const server = createMcpServer(pool, auth);
+    await server.connect(transport);
+    return transport.handleRequest(c);
+  },
+);
 
 // Backward-compat: also serve the MCP transport at the root for clients
 // that don't add /mcp to the URL.
-app.all("/", requireRequestAuth, mcpRequestBodyLimit, async (c) => {
-  const auth = authContextOr500(c);
-  if (auth instanceof Response) return auth;
-  const transport = new StreamableHTTPTransport();
-  const server = createMcpServer(pool, auth);
-  await server.connect(transport);
-  return transport.handleRequest(c);
-});
+app.all(
+  "/",
+  requireRequestAuth,
+  mcpRequestBodyLimit,
+  mcpBatchLimit,
+  async (c) => {
+    const auth = authContextOr500(c);
+    if (auth instanceof Response) return auth;
+    const transport = new StreamableHTTPTransport();
+    const server = createMcpServer(pool, auth);
+    await server.connect(transport);
+    return transport.handleRequest(c);
+  },
+);
 
 console.log(`open-brain-homelab listening on :${PORT}`);
 

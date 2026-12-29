@@ -61,6 +61,7 @@ never truncated, split into an OR, or silently changed before lexical parsing.
 | Upstream response                   | 64 KiB embedding JSON; 8 KiB error body; 256 KiB identity response                                                                       |
 | SQL search                          | 5 seconds per statement; exact scan costs grow with visible passage count                                                                |
 | Authenticated HTTP body             | 1 MiB for REST/MCP; source-field limits apply inside that envelope                                                                       |
+| MCP batch                           | At most 20 JSON-RPC messages in one request; a longer batch is refused with `400`                                                        |
 | MCP result                          | 120,000 serialized UTF-8 bytes, including JSON escaping; oversized results report omissions and recovery guidance                        |
 
 Canonical records remain complete even when the MCP serialization budget

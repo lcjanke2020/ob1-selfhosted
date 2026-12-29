@@ -189,10 +189,12 @@ dumps can still read it.
   identical cap via the same shared schema module. Both REST and the MCP
   transport apply a shared 1 MiB request-body limit after authentication, so
   tailnet-direct, in-qube, and loopback callers remain bounded without a Caddy
-  edge. Caddy also caps Funnel bodies at 1,000,000 bytes. A declared length
-  above that limit returns `413` before proxying, even on paths that normally
-  return `403` or `404`. These responses precede CORS and go to the Funnel
-  access log, except for `/caddy-health`, which skips access logging.
+  edge. The MCP transport also refuses a JSON-RPC batch of more than 20 messages
+  with `400`, because the time a batch takes grows much faster than its length.
+  Caddy also caps Funnel bodies at 1,000,000 bytes. A declared length above that
+  limit returns `413` before proxying, even on paths that normally return `403`
+  or `404`. These responses precede CORS and go to the Funnel access log, except
+  for `/caddy-health`, which skips access logging.
 - [Caddy 2.11.6](https://github.com/caddyserver/caddy/releases/tag/v2.11.6)
   lowered the default request header limit to 16 KiB. Allow room for cookies,
   bearer tokens and proxy headers. The HTTP/1 reader has some extra buffer

@@ -310,7 +310,9 @@ export function createMcpServer(
     // restore_thought returns it; both record 'forget'/'restore' revisions.
     // Re-capturing a forgotten thought's text creates a new thought. Requires
     // migration 17; the capture upsert names its live-rows fingerprint index.
-    version: "1.31.0",
+    // 1.32.0: a JSON-RPC batch may hold at most 20 messages; a longer one is
+    // refused with HTTP 400 before the transport.
+    version: "1.32.0",
   });
 
   // ChatGPT-compatible search/fetch shapes (read-only). The standard names
