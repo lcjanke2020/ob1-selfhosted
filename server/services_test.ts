@@ -16,7 +16,11 @@ import {
 } from "./api_test_support.ts";
 import { MAX_CONTENT_BYTES, MAX_SEARCH_QUERY_BYTES } from "./schemas.ts";
 import { EmbeddingContextError } from "./embedding_index.ts";
-import { computeContentHash, parseSessionToml } from "./session_toml.ts";
+import {
+  computeContentHash,
+  MAX_SESSION_ARTIFACTS,
+  parseSessionToml,
+} from "./session_toml.ts";
 
 const TEST_ENV = {
   DB_PASSWORD: "test-password",
@@ -1298,6 +1302,79 @@ await withEnv([], TEST_ENV, async () => {
         );
         assertEquals(out.reembedded, true);
         assertEquals(deps.embedCalls.length, 1);
+      },
+    );
+
+    Deno.test(
+      "session capture: writes all artifacts with one statement",
+      async () => {
+        const artifactWrites: unknown[][] = [];
+        const pool = new FakePool((sql, params) => {
+          if (sql.includes("INSERT INTO sessions.session")) {
+            return { rows: [persistedSession("active")] };
+          }
+          if (sql.includes("INSERT INTO sessions.artifact")) {
+            artifactWrites.push(params);
+          }
+          return undefined;
+        });
+        await captureSessionFromToml(
+          asPool(pool),
+          {
+            tomlText: `title = "many artifacts"
+[[artifacts]]
+kind = "pr"
+title = "first"
+detail = "with detail"
+[[artifacts]]
+kind = "note"
+title = "second"
+`,
+            auth: AUTH,
+          },
+          makeDeps(),
+        );
+        assertEquals(artifactWrites, [[
+          7,
+          [0, 1],
+          ["pr", "note"],
+          ["first", "second"],
+          ["with detail", null],
+        ]]);
+
+        artifactWrites.length = 0;
+        await captureSessionFromToml(
+          asPool(pool),
+          { tomlText: 'title = "no artifacts"', auth: AUTH },
+          makeDeps(),
+        );
+        assertEquals(artifactWrites, []);
+      },
+    );
+
+    Deno.test(
+      "session capture: too many artifacts are refused before embedding or the database",
+      async () => {
+        const pool = new FakePool(() => undefined);
+        const deps = makeDeps();
+        await assertRejects(
+          () =>
+            captureSessionFromToml(
+              asPool(pool),
+              {
+                tomlText: 'title = "t"\n' +
+                  '[[artifacts]]\nkind = "k"\ntitle = "a"\n'.repeat(
+                    MAX_SESSION_ARTIFACTS + 1,
+                  ),
+                auth: AUTH,
+              },
+              deps,
+            ),
+          ValidationError,
+          `at most ${MAX_SESSION_ARTIFACTS} are allowed`,
+        );
+        assertEquals(deps.embedCalls.length, 0);
+        assertEquals(pool.connectCalls, 0);
       },
     );
 

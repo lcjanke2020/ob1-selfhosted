@@ -52,6 +52,7 @@ import {
   updateSessionStatusInScope,
   updateThoughtInScope,
 } from "./services.ts";
+import { MAX_SESSION_ARTIFACTS } from "./session_toml.ts";
 
 function thoughtTitle(content: string, createdAt?: string): string {
   const firstLine = content.replace(/\s+/g, " ").trim().slice(0, 80);
@@ -150,6 +151,9 @@ Each entry:
 - \`kind\` (string, required) — e.g. pr | code | doc | note
 - \`title\` (string, required)
 - \`detail\` (string, optional)
+
+A session may carry at most ${MAX_SESSION_ARTIFACTS} artifacts; a longer list is
+rejected.
 
 A single \`[artifacts]\` table, a singular \`[[artifact]]\` block, or any other
 field name inside an entry is **rejected**.
@@ -312,7 +316,9 @@ export function createMcpServer(
     // migration 17; the capture upsert names its live-rows fingerprint index.
     // 1.32.0: a JSON-RPC batch may hold at most 20 messages; a longer one is
     // refused with HTTP 400 before the transport.
-    version: "1.32.0",
+    // 1.33.0: a session may carry at most 250 artifacts, written in one
+    // statement; session_capture refuses a longer list.
+    version: "1.33.0",
   });
 
   // ChatGPT-compatible search/fetch shapes (read-only). The standard names
@@ -757,7 +763,7 @@ export function createMcpServer(
     {
       title: "Capture Session",
       description:
-        "Ingest or refresh an agent work session from its TOML front matter. Upserts the session and its artifacts, indexes the complete title/goal/summary/resume_context in strict-fit passages, re-embeds when that source or the model contract changes, and stamps provenance/server-owned personal identity. Returns {id, session_id, status, created, reembedded, workspace_id, project_id, visibility, embedding_coverage?} — `id` is the canonical key; write it and the stored scope back into fresh TOML to refresh the same session. String fields are not coerced, list fields contain only strings, and artifacts must use a [[artifacts]] array-of-tables with kind and title required and detail optional. See the 'Session TOML schema' resource for the full front-matter contract, including the personal-only sensitive workspace.",
+        "Ingest or refresh an agent work session from its TOML front matter. Upserts the session and its artifacts, indexes the complete title/goal/summary/resume_context in strict-fit passages, re-embeds when that source or the model contract changes, and stamps provenance/server-owned personal identity. Returns {id, session_id, status, created, reembedded, workspace_id, project_id, visibility, embedding_coverage?} — `id` is the canonical key; write it and the stored scope back into fresh TOML to refresh the same session. String fields are not coerced, list fields contain only strings, and artifacts must use a [[artifacts]] array-of-tables (at most 250) with kind and title required and detail optional. See the 'Session TOML schema' resource for the full front-matter contract, including the personal-only sensitive workspace.",
       annotations: {
         readOnlyHint: false,
         openWorldHint: false,

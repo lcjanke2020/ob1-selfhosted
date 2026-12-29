@@ -2,7 +2,11 @@
 // No DB, no network: pure logic over session_toml.ts.
 
 import { assertEquals, assertNotEquals, assertThrows } from "@std/assert";
-import { computeContentHash, parseSessionToml } from "./session_toml.ts";
+import {
+  computeContentHash,
+  MAX_SESSION_ARTIFACTS,
+  parseSessionToml,
+} from "./session_toml.ts";
 
 Deno.test("parseSessionToml maps front matter and artifacts to columns", () => {
   const toml = `session_id = "11111111-1111-1111-1111-111111111111"
@@ -262,6 +266,23 @@ Deno.test("parseSessionToml rejects malformed artifacts without rewriting them",
       message,
     );
   }
+});
+
+Deno.test("parseSessionToml caps the number of artifacts", () => {
+  const withArtifacts = (count: number) =>
+    'title = "t"\n' + '[[artifacts]]\nkind = "k"\ntitle = "a"\n'.repeat(count);
+
+  const atLimit = parseSessionToml(withArtifacts(MAX_SESSION_ARTIFACTS));
+  assertEquals(atLimit.artifacts.length, MAX_SESSION_ARTIFACTS);
+  assertEquals(atLimit.artifacts.at(-1)?.position, MAX_SESSION_ARTIFACTS - 1);
+
+  assertThrows(
+    () => parseSessionToml(withArtifacts(MAX_SESSION_ARTIFACTS + 1)),
+    Error,
+    `session TOML has ${
+      MAX_SESSION_ARTIFACTS + 1
+    } artifacts; at most ${MAX_SESSION_ARTIFACTS} are allowed`,
+  );
 });
 
 Deno.test("parseSessionToml parses id and a free-form session_id handle", () => {
