@@ -36,7 +36,9 @@ const {
   updateSessionStatus,
   upsertSession,
 } = await import("./session_queries.ts");
-const { parseSessionToml } = await import("./session_toml.ts");
+const { MAX_SESSION_ARTIFACTS, parseSessionToml } = await import(
+  "./session_toml.ts"
+);
 const { withScopeClient } = await import("./scoped_db.ts");
 const { probeDbAtBoot } = await import("./db_boot_probe.ts");
 
@@ -196,6 +198,48 @@ detail = "delete-and-reinsert path"
     "replacement artifact two",
   ]);
 
+  // The largest allowed set, written by one statement: order, omitted details
+  // and text that is special inside a PostgreSQL array literal must survive.
+  const awkward = [
+    null,
+    "",
+    "NULL",
+    '{"a","b"}',
+    'back\\slash and "quotes"',
+    "line one\nline two, naïve ✓",
+  ];
+  const fullSet = Array.from({ length: MAX_SESSION_ARTIFACTS }, (_, i) => ({
+    position: i,
+    kind: i % 2 ? "note" : "pr",
+    title: `artifact ${i} {x},"y"`,
+    detail: awkward[i % awkward.length],
+  }));
+  await upsertSession(appPool, {
+    session: refreshed.session,
+    artifacts: fullSet,
+    contentHash: "session-grants-smoke-hash-2",
+    embedding: null,
+    provenance: { source: "funnel", sourceNode: "auth0|session-smoke" },
+    rawToml: refreshed.rawToml,
+    scope,
+  });
+  assertEquals(
+    (await getSession(appPool, created.id, scope))?.artifacts,
+    fullSet,
+  );
+
+  // A refresh without artifacts removes the stored set.
+  await upsertSession(appPool, {
+    session: refreshed.session,
+    artifacts: [],
+    contentHash: "session-grants-smoke-hash-2",
+    embedding: null,
+    provenance: { source: "funnel", sourceNode: "auth0|session-smoke" },
+    rawToml: refreshed.rawToml,
+    scope,
+  });
+  assertEquals((await getSession(appPool, created.id, scope))?.artifacts, []);
+
   await assertRejects(
     () =>
       withScopeClient(appPool, scope, async (client) => {
@@ -249,7 +293,7 @@ detail = "delete-and-reinsert path"
   await probeDbAtBoot(appPool, "session-grants-smoke");
 
   console.log(
-    "session grant smoke: capture, refresh, artifact reconciliation, status, ACL denials, and boot allowlist passed",
+    "session grant smoke: capture, refresh, artifact reconciliation up to the limit, status, ACL denials, and boot allowlist passed",
   );
 } finally {
   await cleanBootProbeDrift();

@@ -186,8 +186,10 @@ dumps can still read it.
   table — never as-presented credentials or header values.
 - Captured content is hard-capped (100,000 UTF-8 bytes) on both
   `capture_thought` and `session_capture`; the REST gateway enforces the
-  identical cap via the same shared schema module. Both REST and the MCP
-  transport apply a shared 1 MiB request-body limit after authentication, so
+  identical cap via the same shared schema module. A session may carry at most
+  250 artifacts, written in one statement, so a long list cannot hold a pooled
+  database connection that other callers need. Both REST and the MCP transport
+  apply a shared 1 MiB request-body limit after authentication, so
   tailnet-direct, in-qube, and loopback callers remain bounded without a Caddy
   edge. The MCP transport also refuses a JSON-RPC batch of more than 20 messages
   with `400`, because the time a batch takes grows much faster than its length.

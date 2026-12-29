@@ -87,6 +87,12 @@ export type ParsedArtifact = {
   detail: string | null;
 };
 
+// Most artifacts one session may carry. The byte limit on the document does not
+// bound this: about 3,000 minimal entries fit in 100,000 bytes. A stored session
+// above the limit could no longer be refreshed with its full list, so keep it
+// well above real use.
+export const MAX_SESSION_ARTIFACTS = 250;
+
 // The only field names a `[[artifacts]]` entry may carry. Unknown keys (e.g. the
 // legacy `ref`/`note`, or a typo) are rejected loudly rather than dropped.
 const ARTIFACT_KEYS = new Set(["kind", "title", "detail"]);
@@ -573,6 +579,12 @@ export function parseSessionToml(tomlText: string): ParsedSessionDoc {
     }
   }
   const artifactList: unknown[] = rawArtifacts ?? [];
+  if (artifactList.length > MAX_SESSION_ARTIFACTS) {
+    throw new Error(
+      `session TOML has ${artifactList.length} artifacts; at most ` +
+        `${MAX_SESSION_ARTIFACTS} are allowed`,
+    );
+  }
 
   const artifacts: ParsedArtifact[] = artifactList.map((a, i) => {
     if (a === null || typeof a !== "object" || Array.isArray(a)) {

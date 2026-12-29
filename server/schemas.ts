@@ -8,6 +8,7 @@
 import { z } from "zod";
 import {
   isSessionTimestamp,
+  MAX_SESSION_ARTIFACTS,
   SESSION_ORDER_BY,
   SESSION_STATUSES,
   SESSION_TIMESTAMP_FORMAT_MESSAGE,
@@ -324,7 +325,7 @@ export const sessionCaptureShape = {
   // Same UTF-8 byte cap as capture_thought: full TOML is stored; only
   // title/goal/summary/resume_context are embedded. Bound storage in bytes.
   toml_text: boundedUtf8String("toml_text").describe(
-    "The complete session TOML (at most 100000 UTF-8 bytes, optionally inside +++). Indexing covers title, goal, summary and resume_context only; artifacts/lists remain stored. A failed embedding writes no canonical record or partial index.",
+    `The complete session TOML (at most 100000 UTF-8 bytes and ${MAX_SESSION_ARTIFACTS} artifacts, optionally inside +++). Indexing covers title, goal, summary and resume_context only; artifacts/lists remain stored. A failed embedding writes no canonical record or partial index.`,
   ),
 };
 

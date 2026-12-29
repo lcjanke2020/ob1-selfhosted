@@ -407,6 +407,23 @@ the start of that day; use the following date or an explicit timestamp to
 include a whole day. A timestamp supplied as `session_date` stores the calendar
 date of its UTC instant.
 
+Compatibility note for server 1.33.0: a session may carry at most 250 artifacts,
+and `session_capture` and `POST /api/v1/sessions` refuse a longer list. A stored
+session above the limit stays readable, but can no longer be refreshed with its
+full list. A refresh replaces the whole list, so shortening it to fit deletes
+the artifacts you leave out. To change only the status, use
+`session_update_status` or `PATCH /api/v1/sessions/:id/status`, which keep every
+artifact. To find affected sessions, run this query as `openbrain_readonly`, not
+as the app's own role, which sees no rows outside a request:
+
+```sql
+SELECT session_pk, count(*) AS artifacts
+FROM sessions.artifact
+GROUP BY session_pk
+HAVING count(*) > 250
+ORDER BY artifacts DESC;
+```
+
 Session capture mirrors `session_capture`: omit `id` in the TOML to create
 (201), or include it to refresh the same row (200); `title` remains required on
 a refresh. An unknown `id` is a 404, and an unchanged content hash skips the

@@ -52,6 +52,7 @@ never truncated, split into an OR, or silently changed before lexical parsing.
 | Stage                               | Bound and outcome                                                                                                                        |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Thought content / full session TOML | 100,000 UTF-8 bytes each; rejected before embedding if oversized                                                                         |
+| Session artifacts                   | At most 250 per session; a longer list is rejected before embedding, and the stored record stays unchanged                               |
 | Selected embedding source           | 100,000 UTF-8 bytes; malformed Unicode rejected                                                                                          |
 | Query text                          | 8192 UTF-8 bytes and one strict model-context fit; byte fit alone does not promise token fit                                             |
 | Initial document passage            | Target 4096 UTF-16 units at a grapheme boundary; overflow splits further                                                                 |

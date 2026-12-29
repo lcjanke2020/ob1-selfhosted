@@ -349,16 +349,26 @@ export async function upsertSession(
     }
 
     // Reconcile artifact children: a qualified (WHERE session_pk) delete then
-    // re-insert, keyed on the BIGINT canonical key.
+    // re-insert, keyed on the BIGINT canonical key. One statement writes them
+    // all: a round trip per artifact would hold this pooled connection, and the
+    // row lock on a refresh, for as long as the list is.
     await client.queryArray(
       `DELETE FROM sessions.artifact WHERE session_pk = $1`,
       [sessionPk],
     );
-    for (const a of input.artifacts) {
+    if (input.artifacts.length > 0) {
       await client.queryArray(
         `INSERT INTO sessions.artifact (session_pk, position, kind, title, detail)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [sessionPk, a.position, a.kind, a.title, a.detail],
+         SELECT $1, a.position, a.kind, a.title, a.detail
+         FROM unnest($2::int[], $3::text[], $4::text[], $5::text[])
+           AS a(position, kind, title, detail)`,
+        [
+          sessionPk,
+          input.artifacts.map((a) => a.position),
+          input.artifacts.map((a) => a.kind),
+          input.artifacts.map((a) => a.title),
+          input.artifacts.map((a) => a.detail),
+        ],
       );
     }
 

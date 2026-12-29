@@ -192,9 +192,10 @@ session. See [`docs/spaces.md`](../../docs/spaces.md).
 **`[[artifacts]]`** attach references — a PR, a note, a file, a branch — to the
 session. Each is a TOML table in an `[[artifacts]]` array: `kind` and `title`
 are **required**, `detail` is optional; the server assigns `position` from array
-order (don't author it). Unknown fields, a single `[artifacts]` table, or a
-singular `[[artifact]]` block are **rejected with an error** — so once
-`session_capture` returns success, the artifacts did land.
+order (don't author it). A session may carry at most 250. Unknown fields, a
+single `[artifacts]` table, or a singular `[[artifact]]` block are **rejected
+with an error** — so once `session_capture` returns success, the artifacts did
+land.
 
 ### The resumable handle (`session_id`)
 
